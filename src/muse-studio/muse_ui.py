@@ -199,6 +199,55 @@ class TempMailStore:
 note_store_path_for = muse_tool.note_store_path_for
 AccountNoteStore = muse_tool.AccountNoteStore
 
+SUB_STAGE_KEYS = ("sub_get_ref", "sub_redeem_ref", "sub_change_pw")
+ALLOWED_RUN_STATUS_FILTERS = {
+    "pending",
+    "fail",
+    "created",
+    "sub_get_ref",
+    "sub_redeem_ref",
+    "sub_change_pw",
+    "done",
+    "verify",
+    "dead",
+}
+RUN_STATUS_LABELS = {
+    "pending": "Chờ chạy",
+    "fail": "Lỗi",
+    "created": "Bước phụ",
+    "sub_get_ref": "Lấy ref",
+    "sub_redeem_ref": "Nhập ref",
+    "sub_change_pw": "Đổi MK",
+    "done": "Hoàn thành",
+    "verify": "Xác minh",
+    "dead": "Acc chết",
+}
+
+
+def _is_deferred_password_err(err_msg: str) -> bool:
+    low = (err_msg or "").casefold()
+    return "chưa đổi mk" in low or "try again later" in low
+
+
+def _compute_sub_stage(st: dict) -> str:
+    """Return one of SUB_STAGE_KEYS for accounts in post-creation/sub-step stage, or empty string."""
+    status = (st.get("status") or "pending").strip().lower()
+    if status == "created":
+        if not (st.get("own_ref") or "").strip():
+            return "sub_get_ref"
+        if not (st.get("redeemed_code") or "").strip():
+            return "sub_redeem_ref"
+        return "sub_change_pw"
+    if status == "fail" and _is_deferred_password_err(st.get("error_message") or ""):
+        return "sub_change_pw"
+    return ""
+
+
+def _matches_status_filter(st: dict, filter_key: str) -> bool:
+    if filter_key in SUB_STAGE_KEYS:
+        return _compute_sub_stage(st) == filter_key
+    return (st.get("status") or "pending").strip().lower() == filter_key
+
 
 def _default_step_map():
     return {key: "pending" for key, _ in muse_tool.STEP_ORDER}
@@ -805,10 +854,15 @@ class AutomationController:
                 "fail": 0,
                 "pending": 0,
             }
+            sub_counts = {k: 0 for k in SUB_STAGE_KEYS}
             for item in ordered_accounts:
+                sub = _compute_sub_stage(item)
+                item["sub_stage"] = sub
                 s = item["status"]
                 if s in counts:
                     counts[s] += 1
+                if sub in sub_counts:
+                    sub_counts[sub] += 1
             mail_counts = {
                 "hotmail": sum(1 for item in ordered_accounts if item.get("provider", "hotmail") == "hotmail"),
                 "tempmail": sum(1 for item in ordered_accounts if item.get("provider") == "mailtm"),
@@ -821,6 +875,7 @@ class AutomationController:
                 "run_error": self.run_error,
                 "config": dict(self.last_config),
                 "counts": counts,
+                "sub_counts": sub_counts,
                 "mail_counts": mail_counts,
                 "steps_catalog": [
                     {"key": key, "index": idx, "label": label}
@@ -1150,8 +1205,21 @@ class AutomationController:
             skip_created = bool(payload.get("skip_created", True))
             arrange_windows = bool(payload.get("arrange_windows", True))
             requested_emails = payload.get("emails")
+            raw_statuses = payload.get("statuses")
+            requested_statuses: list[str] = []
+            if isinstance(raw_statuses, list):
+                seen_st: set[str] = set()
+                for item in raw_statuses:
+                    sk = str(item or "").strip().lower()
+                    if not sk:
+                        continue
+                    if sk not in ALLOWED_RUN_STATUS_FILTERS:
+                        raise ValueError(f"Tình trạng lọc '{sk}' không hợp lệ.")
+                    if sk not in seen_st:
+                        seen_st.add(sk)
+                        requested_statuses.append(sk)
 
-            if mail_mode == "tempmail" and not requested_emails:
+            if mail_mode == "tempmail" and not requested_emails and not requested_statuses:
                 self.last_config = {
                     "jobs": jobs,
                     "password": password,
@@ -1197,6 +1265,19 @@ class AutomationController:
                     raise RuntimeError(self.load_error or "Không có tài khoản nào trong danh sách.")
                 target_set = {str(e).strip().casefold() for e in requested_emails if str(e).strip()}
                 candidate_accounts = [acc for acc in self.accounts if acc.address.casefold() in target_set]
+            elif requested_statuses:
+                if self.load_error and not self.accounts:
+                    raise RuntimeError(self.load_error)
+                candidate_accounts = []
+                for acc in self.accounts:
+                    st = self.account_states.get(acc.address.casefold()) or {"status": "pending"}
+                    if st.get("status") == "running":
+                        continue
+                    if any(_matches_status_filter(st, sk) for sk in requested_statuses):
+                        candidate_accounts.append(acc)
+                if not candidate_accounts:
+                    labels = ", ".join(RUN_STATUS_LABELS.get(sk, sk) for sk in requested_statuses)
+                    raise RuntimeError(f"Không có tài khoản nào thuộc các tình trạng đã chọn ({labels}).")
             else:
                 if self.load_error:
                     raise RuntimeError(self.load_error)
@@ -1214,25 +1295,40 @@ class AutomationController:
                 else (res_logger.created_emails() | set(ref_by_email.keys()))
             )
             manual_map = ManualStatusStore(status_store_path_for(self.result_file)).load_map()
+            status_set = set(requested_statuses)
+            explicit_sub_or_created = bool(status_set & ({"created", *SUB_STAGE_KEYS}))
+            explicit_terminal = {s for s in ("done", "dead", "verify") if s in status_set}
             targets = []
             skipped = 0
             for acc in candidate_accounts:
                 key = acc.address.casefold()
                 ov = manual_map.get(key, {}).get("status", "")
-                st_status = (self.account_states.get(key) or {}).get("status", "")
+                st_obj = self.account_states.get(key) or {}
+                st_status = st_obj.get("status", "")
+                if requested_statuses:
+                    if st_status in explicit_terminal or ov in explicit_terminal:
+                        targets.append(acc)
+                        continue
+                    if explicit_sub_or_created and (
+                        st_status == "created"
+                        or ov == "created"
+                        or any(_matches_status_filter(st_obj, sk) for sk in SUB_STAGE_KEYS if sk in status_set)
+                    ):
+                        targets.append(acc)
+                        continue
                 if ov == "pending":
                     targets.append(acc)
                     continue
-                if ov in {"dead", "verify"} and not force:
+                if ov in {"dead", "verify"} and not force and ov not in explicit_terminal:
                     skipped += 1
                     continue
-                if not force and st_status in {"dead", "verify"}:
+                if not force and st_status in {"dead", "verify"} and st_status not in explicit_terminal:
                     skipped += 1
                     continue
-                if not force and (ov == "done" or key in done_set or st_status == "done"):
+                if not force and (ov == "done" or key in done_set or st_status == "done") and "done" not in explicit_terminal:
                     skipped += 1
                     continue
-                if not force and skip_created and (ov == "created" or key in created_set or st_status == "created"):
+                if not force and skip_created and not explicit_sub_or_created and (ov == "created" or key in created_set or st_status == "created"):
                     skipped += 1
                     continue
                 targets.append(acc)
@@ -1242,6 +1338,8 @@ class AutomationController:
                     raise RuntimeError(
                         "Không có tài khoản nào cần chạy (các nick đã chọn đều đã Hoàn thành / Đã tạo hoặc bị loại trừ)."
                     )
+                if requested_statuses:
+                    raise RuntimeError("Không có tài khoản nào thuộc các tình trạng đã chọn cần chạy.")
                 raise RuntimeError("Không có tài khoản nào cần chạy (các nick đã DONE/Đã tạo hoặc chưa được chọn).")
 
             self.last_config = {
@@ -1297,7 +1395,12 @@ class AutomationController:
                 if requested_emails and skipped > 0
                 else ""
             )
-            self._log("info", f"Bắt đầu chạy {len(targets)} tài khoản với {self.active_jobs} luồng ({mode}){skip_note}.")
+            status_note = (
+                f" [{', '.join(RUN_STATUS_LABELS.get(sk, sk) for sk in requested_statuses)}]"
+                if requested_statuses
+                else ""
+            )
+            self._log("info", f"Bắt đầu chạy {len(targets)} tài khoản{status_note} với {self.active_jobs} luồng ({mode}){skip_note}.")
             thread = threading.Thread(
                 target=self._run_worker,
                 args=(targets, jobs, password, max_retries, mode, keep_vm, arrange_windows),

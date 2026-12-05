@@ -5,11 +5,23 @@
   const HIDE_CREDS_KEY = "muse_studio_hide_creds";
   const MAIL_MODE_KEY = "muse_tool_mail_mode";
   const MAX_JOBS = 20;
+  const SUB_STAGE_KEYS = new Set(["sub_get_ref", "sub_redeem_ref", "sub_change_pw"]);
+  const RUNNABLE_STATUS_FILTERS = new Set([
+    "pending",
+    "fail",
+    "created",
+    "sub_get_ref",
+    "sub_redeem_ref",
+    "sub_change_pw",
+    "done",
+    "verify",
+    "dead",
+  ]);
 
   const state = {
     data: null,
     activeTab: "accounts",
-    accountFilter: "all",
+    accountFilters: new Set(),
     accountQuery: "",
     selectedEmails: new Set(),
     trackedBatchEmails: new Set(),
@@ -77,6 +89,7 @@
     accountSearch: document.getElementById("account-search"),
     accountFilters: document.getElementById("account-filters"),
     batchFilterPill: document.getElementById("batch-filter-pill"),
+    runFilteredStatusesBtn: document.getElementById("run-filtered-statuses-btn"),
     selectionBar: document.getElementById("selection-bar"),
     selectionCountLabel: document.getElementById("selection-count-label"),
     openSelectedAccountsBtn: document.getElementById("open-selected-accounts-btn"),
@@ -190,9 +203,29 @@
     return /xác minh tuổi bằng video/i.test(`${errMsg || ""} ${userNote || ""}`);
   }
 
-  function statusLabel(status, errMsg = "", userNote = "") {
+  function getSubStage(acc) {
+    if (!acc) return "";
+    if (acc.sub_stage) return acc.sub_stage;
+    if (acc.status === "created") {
+      if (!(acc.own_ref || "").trim()) return "sub_get_ref";
+      if (!(acc.redeemed_code || "").trim()) return "sub_redeem_ref";
+      return "sub_change_pw";
+    }
+    if (acc.status === "fail" && isDeferredPassword(acc.error_message)) {
+      return "sub_change_pw";
+    }
+    return "";
+  }
+
+  function statusLabel(status, errMsg = "", userNote = "", acc = null) {
     if (status === "running") return "Đang chạy";
-    if (status === "created") return "Đã tạo thành công";
+    if (status === "created") {
+      const sub = getSubStage(acc);
+      if (sub === "sub_get_ref") return "Bước phụ • Lấy ref";
+      if (sub === "sub_redeem_ref") return "Bước phụ • Nhập ref";
+      if (sub === "sub_change_pw") return "Bước phụ • Đổi MK";
+      return "Đã tạo thành công";
+    }
     if (status === "done") return "Hoàn thành";
     if (status === "verify") {
       return isVideoAgeVerify(errMsg, userNote) ? "Lỗi nặng (Xác minh video)" : "Chờ xác minh";
@@ -305,6 +338,40 @@
     const tmCount = els.cfgTempmailCount ? Math.max(1, Math.min(500, Number(els.cfgTempmailCount.value) || 5)) : 5;
 
     els.startRunBtn.classList.toggle("is-stopping", Boolean(d.running));
+    const subC = d.sub_counts || {};
+    if (els.accountFilters) {
+      const countMap = {
+        all: c.total || 0,
+        pending: c.pending || 0,
+        fail: c.fail || 0,
+        created: c.created || 0,
+        sub_get_ref: subC.sub_get_ref || 0,
+        sub_redeem_ref: subC.sub_redeem_ref || 0,
+        sub_change_pw: subC.sub_change_pw || 0,
+        running: c.running || 0,
+        done: c.done || 0,
+        verify: c.verify || 0,
+        dead: c.dead || 0,
+      };
+      els.accountFilters.querySelectorAll(".filter-count[data-count-for]").forEach((el) => {
+        const key = el.dataset.countFor;
+        if (key && Object.prototype.hasOwnProperty.call(countMap, key)) {
+          el.textContent = String(countMap[key]);
+        }
+      });
+    }
+
+    const filteredRunnableCount = state.accountFilters.size > 0
+      ? filteredAccountsList().filter((a) => a.status !== "running").length
+      : 0;
+    if (els.runFilteredStatusesBtn) {
+      const showFilteredRun = !d.running && state.accountFilters.size > 0 && filteredRunnableCount > 0;
+      els.runFilteredStatusesBtn.hidden = !showFilteredRun;
+      if (showFilteredRun) {
+        els.runFilteredStatusesBtn.textContent = `Chạy tình trạng đã chọn (${filteredRunnableCount})`;
+      }
+    }
+
     const span = els.startRunBtn.querySelector("span");
     if (span) {
       if (d.running) {
@@ -318,6 +385,8 @@
               ? "Chạy / Tiếp tục đã chọn"
               : "Chạy đã chọn";
         span.textContent = `${labelPrefix} (${selCount})`;
+      } else if (state.accountFilters.size > 0 && filteredRunnableCount > 0) {
+        span.textContent = `Chạy đã lọc (${filteredRunnableCount})`;
       } else if (mailMode === "tempmail") {
         span.textContent = `Chạy TempMail (${tmCount})`;
       } else {
@@ -388,13 +457,9 @@
     if (!els.batchFilterPill) return;
     if (state.trackedBatchEmails.size === 0) {
       els.batchFilterPill.hidden = true;
-      if (state.accountFilter === "batch") {
-        state.accountFilter = "all";
-        if (els.accountFilters) {
-          els.accountFilters.querySelectorAll(".filter-pill").forEach((p) => {
-            p.classList.toggle("is-active", p.dataset.filter === state.accountFilter);
-          });
-        }
+      if (state.accountFilters.has("batch")) {
+        state.accountFilters.delete("batch");
+        syncFilterPillsUI();
       }
       return;
     }
@@ -408,28 +473,75 @@
     els.batchFilterPill.textContent = `${prefix} (${okCount}/${total} OK)`;
   }
 
+  function syncFilterPillsUI() {
+    if (!els.accountFilters) return;
+    const noneSelected = state.accountFilters.size === 0;
+    els.accountFilters.querySelectorAll(".filter-pill").forEach((p) => {
+      const k = p.dataset.filter;
+      const active = k === "all" ? noneSelected : state.accountFilters.has(k);
+      p.classList.toggle("is-active", active);
+      p.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   function setAccountFilter(filterKey, { clearSelection = true, render = true } = {}) {
-    state.accountFilter = filterKey || "all";
-    if (clearSelection) state.selectedEmails.clear();
-    if (els.accountFilters) {
-      els.accountFilters.querySelectorAll(".filter-pill").forEach((p) => {
-        p.classList.toggle("is-active", p.dataset.filter === state.accountFilter);
-      });
+    state.accountFilters.clear();
+    if (filterKey && filterKey !== "all") {
+      state.accountFilters.add(filterKey);
     }
+    if (clearSelection) state.selectedEmails.clear();
+    syncFilterPillsUI();
     if (render) {
       renderTopAndKpi();
       renderAccounts();
     }
   }
 
+  function toggleAccountFilter(filterKey, { clearSelection = true, render = true } = {}) {
+    const key = filterKey || "all";
+    if (key === "all") {
+      state.accountFilters.clear();
+    } else if (state.accountFilters.has(key)) {
+      state.accountFilters.delete(key);
+    } else {
+      state.accountFilters.add(key);
+      if (key === "created") {
+        SUB_STAGE_KEYS.forEach((sk) => state.accountFilters.delete(sk));
+      } else if (SUB_STAGE_KEYS.has(key)) {
+        state.accountFilters.delete("created");
+      }
+    }
+    if (clearSelection) state.selectedEmails.clear();
+    syncFilterPillsUI();
+    if (render) {
+      renderTopAndKpi();
+      renderAccounts();
+    }
+  }
+
+  function accountMatchesFilter(acc, key) {
+    if (key === "batch") {
+      return state.trackedBatchEmails.has(acc.address.toLowerCase());
+    }
+    if (SUB_STAGE_KEYS.has(key)) {
+      return getSubStage(acc) === key;
+    }
+    return acc.status === key;
+  }
+
   function filteredAccountsList() {
     const all = (state.data && state.data.accounts) || [];
     const q = state.accountQuery.trim().toLowerCase();
     return all.filter((acc) => {
-      if (state.accountFilter === "batch") {
-        if (!state.trackedBatchEmails.has(acc.address.toLowerCase())) return false;
-      } else if (state.accountFilter !== "all" && acc.status !== state.accountFilter) {
-        return false;
+      if (state.accountFilters.size > 0) {
+        let matched = false;
+        for (const key of state.accountFilters) {
+          if (accountMatchesFilter(acc, key)) {
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) return false;
       }
       if (!q) return true;
       return (
@@ -509,7 +621,7 @@
       const deferredPw = acc.status === "fail" && isDeferredPassword(acc.error_message);
       const chip = document.createElement("span");
       chip.className = deferredPw ? "status-chip is-warn" : `status-chip is-${acc.status}`;
-      chip.textContent = statusLabel(acc.status, acc.error_message, acc.user_note);
+      chip.textContent = statusLabel(acc.status, acc.error_message, acc.user_note, acc);
       sub.appendChild(chip);
       if (acc.instance) {
         const inst = document.createElement("span");
@@ -1321,7 +1433,9 @@
 
   async function startRun(specificEmails = null, opts = {}) {
     const forceSingle = Boolean(opts && opts.forceSingle);
-    if (state.data && state.data.running && !specificEmails) {
+    const specificStatuses = Array.isArray(opts && opts.statuses) ? opts.statuses : null;
+    const hasStatuses = Boolean(specificStatuses && specificStatuses.length > 0);
+    if (state.data && state.data.running && !specificEmails && !hasStatuses) {
       try {
         const res = await api("/api/stop", { method: "POST", body: "{}" });
         state.data = res.state;
@@ -1343,7 +1457,7 @@
 
     const mc = (state.data && state.data.mail_counts) || {};
     const hotmailCount = Number(mc.hotmail !== undefined ? mc.hotmail : ((state.data && state.data.counts && state.data.counts.total) || 0));
-    if (mailMode === "hotmail" && (!specificEmails || !specificEmails.length) && hotmailCount === 0) {
+    if (mailMode === "hotmail" && (!specificEmails || !specificEmails.length) && !hasStatuses && hotmailCount === 0) {
       showToast("Chế độ Hotmail/Outlook cần nhập email|mk|oauth trước khi chạy.");
       openImportMailModal();
       return;
@@ -1352,8 +1466,12 @@
     const selectedList = Array.isArray(specificEmails) && specificEmails.length > 0
       ? (state.data?.accounts || []).filter((a) => specificEmails.includes(a.address))
       : [];
-    const allSelectedCreated =
-      selectedList.length > 0 && selectedList.every((a) => a.status === "created");
+    const anySelectedCreated =
+      selectedList.length > 0 && selectedList.some((a) => a.status === "created");
+    const statusIncludesCreated =
+      hasStatuses && specificStatuses.some((s) => s === "created" || SUB_STAGE_KEYS.has(s));
+    const statusIncludesTerminal =
+      hasStatuses && specificStatuses.some((s) => s === "done" || s === "dead" || s === "verify");
     const payload = {
       jobs,
       password: els.cfgPassword.value.trim() || "LamDung134",
@@ -1363,9 +1481,12 @@
       tempmail_count: tempmailCount,
       arrange_windows: els.cfgArrangeWindows.checked,
       keep_vm: !els.cfgDeleteVm.checked,
-      skip_created: (forceSingle || allSelectedCreated) ? false : (els.cfgSkipCreated ? els.cfgSkipCreated.checked : true),
-      force: forceSingle || !els.cfgSkipDone.checked,
+      skip_created: (forceSingle || anySelectedCreated || statusIncludesCreated)
+        ? false
+        : (els.cfgSkipCreated ? els.cfgSkipCreated.checked : true),
+      force: forceSingle || statusIncludesTerminal || !els.cfgSkipDone.checked,
       emails: specificEmails,
+      statuses: hasStatuses ? specificStatuses : null,
     };
     try {
       const res = await api("/api/run", {
@@ -1384,7 +1505,7 @@
         state.selectedEmails.clear();
       } else if (startedList.length > 0) {
         state.trackedBatchEmails = new Set(startedList.map((e) => String(e).toLowerCase()));
-        if ((Array.isArray(specificEmails) && specificEmails.length > 0) || state.accountFilter !== "all") {
+        if ((Array.isArray(specificEmails) && specificEmails.length > 0) || hasStatuses || state.accountFilters.size > 0) {
           setAccountFilter("batch", { clearSelection: true, render: false });
         } else {
           state.selectedEmails.clear();
@@ -1883,15 +2004,37 @@
       els.cfgPassword.type = els.cfgPassword.type === "password" ? "text" : "password";
     });
 
+    const runActiveFilters = () => {
+      const activeRunnable = Array.from(state.accountFilters).filter((k) => RUNNABLE_STATUS_FILTERS.has(k));
+      const hasSearch = Boolean(state.accountQuery.trim());
+      if (!hasSearch && !state.accountFilters.has("batch") && activeRunnable.length > 0) {
+        startRun(null, { statuses: activeRunnable });
+        return;
+      }
+      const visibleRunnable = filteredAccountsList()
+        .filter((a) => a.status !== "running")
+        .map((a) => a.address);
+      if (!visibleRunnable.length) {
+        showToast("Không có tài khoản nào phù hợp để chạy.");
+        return;
+      }
+      startRun(visibleRunnable);
+    };
+
     els.startRunBtn.addEventListener("click", () => {
       if (state.data && state.data.running) {
         startRun(null);
       } else if (state.selectedEmails.size > 0) {
         startRun(Array.from(state.selectedEmails));
+      } else if (state.accountFilters.size > 0) {
+        runActiveFilters();
       } else {
         startRun(null);
       }
     });
+    if (els.runFilteredStatusesBtn) {
+      els.runFilteredStatusesBtn.addEventListener("click", runActiveFilters);
+    }
     els.runSelectedBtn.addEventListener("click", () => {
       state.selectedEmails.clear();
       els.selectAllAccounts.checked = false;
@@ -1967,7 +2110,7 @@
     els.accountFilters.addEventListener("click", (e) => {
       const pill = e.target.closest(".filter-pill");
       if (!pill) return;
-      setAccountFilter(pill.dataset.filter || "all", { clearSelection: true });
+      toggleAccountFilter(pill.dataset.filter || "all", { clearSelection: true });
     });
 
     els.selectAllAccounts.addEventListener("change", () => {

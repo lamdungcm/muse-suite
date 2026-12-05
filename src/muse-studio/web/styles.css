@@ -641,23 +641,59 @@ button { cursor: pointer; }
 .search-icon { width: 15px; height: 15px; color: var(--text-faint); flex-shrink: 0; }
 .search-box input { flex: 1; border: none; background: transparent; outline: none; font-size: 13px; min-width: 0; }
 
-.filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-secondary);
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 5px 10px;
   font-size: 12px;
   font-weight: 600;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
 .filter-pill:hover { background: var(--bg-subtle); }
 .filter-pill.is-active {
   background: var(--accent-soft);
-  border-color: rgba(0, 102, 255, 0.26);
+  border-color: rgba(0, 102, 255, 0.36);
   color: var(--accent);
 }
+.filter-pill.is-sub {
+  border-style: dashed;
+  border-color: rgba(2, 132, 199, 0.35);
+  color: var(--created);
+  background: var(--bg-surface);
+}
+.filter-pill.is-sub:hover { background: var(--created-soft); }
+.filter-pill.is-sub.is-active {
+  border-style: solid;
+  background: var(--created-soft);
+  border-color: var(--created);
+  color: var(--created);
+}
+.filter-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.78;
+}
+.filter-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border-strong);
+  margin: 0 2px;
+}
+.btn-run-filtered {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.btn-run-filtered[hidden] { display: none; }
 
 /* Selection Action Bar */
 .selection-bar {

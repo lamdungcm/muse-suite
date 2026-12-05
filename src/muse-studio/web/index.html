@@ -245,16 +245,22 @@
             </svg>
             <input id="account-search" type="search" placeholder="Tìm email, mã mời, ghi chú, múi giờ..." autocomplete="off" />
           </label>
-          <div class="filter-pills" id="account-filters">
-            <button type="button" class="filter-pill is-active" data-filter="all">Tất cả</button>
-            <button type="button" class="filter-pill" data-filter="pending">Chờ chạy</button>
-            <button type="button" class="filter-pill" data-filter="running">Đang chạy</button>
-            <button type="button" class="filter-pill" data-filter="created">Đã tạo</button>
-            <button type="button" class="filter-pill" data-filter="done">Hoàn thành</button>
-            <button type="button" class="filter-pill" data-filter="verify">Xác minh</button>
-            <button type="button" class="filter-pill" data-filter="dead">Acc chết</button>
-            <button type="button" class="filter-pill" data-filter="fail">Lỗi</button>
+          <div class="filter-pills" id="account-filters" title="Bấm để chọn nhiều tình trạng cùng lúc">
+            <button type="button" class="filter-pill is-active" data-filter="all">Tất cả <span class="filter-count" data-count-for="all">0</span></button>
+            <button type="button" class="filter-pill" data-filter="pending">Chờ chạy <span class="filter-count" data-count-for="pending">0</span></button>
+            <button type="button" class="filter-pill" data-filter="fail">Lỗi <span class="filter-count" data-count-for="fail">0</span></button>
+            <button type="button" class="filter-pill" data-filter="created">Bước phụ <span class="filter-count" data-count-for="created">0</span></button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button type="button" class="filter-pill is-sub" data-filter="sub_get_ref" title="Bước phụ: chưa lấy mã ref">Lấy ref <span class="filter-count" data-count-for="sub_get_ref">0</span></button>
+            <button type="button" class="filter-pill is-sub" data-filter="sub_redeem_ref" title="Bước phụ: chưa nhập mã ref">Nhập ref <span class="filter-count" data-count-for="sub_redeem_ref">0</span></button>
+            <button type="button" class="filter-pill is-sub" data-filter="sub_change_pw" title="Bước phụ: chưa đổi mật khẩu">Đổi MK <span class="filter-count" data-count-for="sub_change_pw">0</span></button>
+            <span class="filter-sep" aria-hidden="true"></span>
+            <button type="button" class="filter-pill" data-filter="running">Đang chạy <span class="filter-count" data-count-for="running">0</span></button>
+            <button type="button" class="filter-pill" data-filter="done">Hoàn thành <span class="filter-count" data-count-for="done">0</span></button>
+            <button type="button" class="filter-pill" data-filter="verify">Xác minh <span class="filter-count" data-count-for="verify">0</span></button>
+            <button type="button" class="filter-pill" data-filter="dead">Acc chết <span class="filter-count" data-count-for="dead">0</span></button>
             <button type="button" class="filter-pill" id="batch-filter-pill" data-filter="batch" hidden>Đợt theo dõi (0)</button>
+            <button type="button" class="btn-primary-soft btn-run-filtered" id="run-filtered-statuses-btn" hidden>Chạy tình trạng đã chọn (0)</button>
           </div>
         </div>
 
