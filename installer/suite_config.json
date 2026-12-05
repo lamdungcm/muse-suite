@@ -1,0 +1,14 @@
+﻿{
+    "name": "Muse Suite",
+    "version": "1.0.1",
+    "update_repo": "lamdungcm/muse-suite",
+    "bluestacks_version": "5.22.166.1003",
+    "android_image": "Rvc64",
+    "ports": {
+        "muse_studio": 8770,
+        "inbox_viewer": 8765,
+        "muse_http": 8787
+    },
+    "adb_port": 5048,
+    "default_password": "LamDung134"
+}

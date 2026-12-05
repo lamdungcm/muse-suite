@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#183c32" />
+    <title>Muse / 注册工作台</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="#register" aria-label="Muse 首页"
+        ><span class="brand-mark">m<span>·</span></span
+        ><span
+          >MUSE<span class="brand-caption">REGISTRATION STUDIO</span></span
+        ></a
+      >
+      <div class="sidebar-label">WORKSPACE / 工作空间</div>
+      <nav aria-label="主导航">
+        <a class="nav-link active" href="#register" data-nav="register"
+          ><span class="nav-icon">◈</span>注册工作台<span class="nav-index"
+            >01</span
+          ></a
+        >
+        <a class="nav-link" href="#accounts" data-nav="accounts"
+          ><span class="nav-icon">▤</span>账号与记录<span class="nav-index"
+            >02</span
+          ></a
+        >
+        <button class="nav-link" type="button" id="guide-open">
+          <span class="nav-icon">⌘</span>使用指南<span class="nav-index"
+            >03</span
+          >
+        </button>
+      </nav>
+      <div class="side-note">
+        <span class="small-star">✳</span>
+        <p>从一封邮件开始。<br />让每一步，都清楚可见。</p>
+        <span class="side-rule"></span
+        ><span class="mono">HTTP ONLY. ZERO BROWSER.</span>
+      </div>
+      <div class="connection">
+        <span class="status-dot" id="connection-dot"></span>
+        <div>
+          <strong id="connection-text">正在连接服务</strong
+          ><span id="worker-label">本地独立运行</span>
+        </div>
+      </div>
+      <div class="sidebar-footer">MUSE PROTOCOL CONSOLE <span>v1.0</span></div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <span
+          ><span class="breadcrumb">工作空间</span
+          ><span class="slash">/</span>注册工作台</span
+        ><span class="local-label"
+          ><span class="tiny-square"></span>LOCAL WORKSPACE</span
+        >
+      </header>
+      <section class="hero" id="register">
+        <div>
+          <p class="eyebrow"><span></span> LESS FRICTION, MORE FLOW</p>
+          <h1>你的下一个 <em>Muse.</em></h1>
+          <p class="hero-copy">
+            纯 HTTP 注册工作台。邮箱验证、会话激活、邀请码，一处完成。
+          </p>
+        </div>
+        <div class="hero-stamp" aria-hidden="true">
+          <span>PURE</span><strong>HTTP</strong><span>PROTOCOL / 01</span>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="任务统计">
+        <div class="metric">
+          <span>全部任务 <span class="metric-en">TOTAL</span></span
+          ><strong id="count-total">00</strong>
+        </div>
+        <div class="metric">
+          <span>等待 / 执行中 <span class="metric-en">IN PROGRESS</span></span
+          ><strong id="count-active">00</strong>
+        </div>
+        <div class="metric">
+          <span>会话已验证 <span class="metric-en">VERIFIED</span></span
+          ><strong id="count-verified">00</strong>
+        </div>
+        <div class="metric">
+          <span>需要关注 <span class="metric-en">ATTENTION</span></span
+          ><strong class="rust" id="count-attention">00</strong>
+        </div>
+      </section>
+
+      <div class="work-grid">
+        <section class="card form-card" aria-labelledby="form-title">
+          <div class="card-heading">
+            <div>
+              <p class="section-kicker">01 / CREATE</p>
+              <h2 id="form-title">新建注册</h2>
+            </div>
+            <span class="outline-tag">独立会话</span>
+          </div>
+          <div class="tabs" role="tablist" aria-label="注册方式">
+            <button
+              type="button"
+              id="tab-single"
+              role="tab"
+              aria-selected="true"
+              data-mode="single"
+              class="tab active"
+            >
+              单个注册</button
+            ><button
+              type="button"
+              id="tab-batch"
+              role="tab"
+              aria-selected="false"
+              data-mode="batch"
+              class="tab"
+            >
+              批量导入<span>最多 50 个</span>
+            </button>
+          </div>
+          <form id="register-form">
+            <div id="single-fields">
+              <label class="field"
+                >邮箱地址<span class="required">*</span
+                ><input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  maxlength="254"
+                  required
+                  autocomplete="email"
+              /></label>
+              <div class="field">
+                <label for="otp-mode">验证码获取</label
+                ><select id="otp-mode">
+                  <option value="manual">手动输入验证码</option>
+                  <option value="auto">自动轮询邮箱 API</option>
+                </select>
+              </div>
+              <label class="field" id="otp-url-field" hidden
+                >邮箱接码 URL<input
+                  id="otp-url"
+                  type="url"
+                  placeholder="https://mail.example.com/api/otp/…"
+                  maxlength="2048"
+                /><span class="help"
+                  >每个邮箱使用独立 URL，返回含 otp 和 time 的 JSON 列表。</span
+                ></label
+              >
+            </div>
+            <div id="batch-fields" hidden>
+              <label class="field"
+                >邮箱清单<textarea
+                  id="batch-accounts"
+                  rows="5"
+                  spellcheck="false"
+                  placeholder="you@example.com----https://mail.example.com/otp/1&#10;another@example.com"
+                ></textarea
+                ><span class="help"
+                  >每行 email 或 email----接码 URL；未填 URL
+                  时手动输入验证码。</span
+                ></label
+              >
+            </div>
+            <div class="field-row">
+              <label class="field"
+                >姓 / Family name<span class="required">*</span
+                ><input
+                  id="last-name"
+                  placeholder="姓"
+                  maxlength="80"
+                  required
+                  autocomplete="family-name" /></label
+              ><label class="field"
+                >名 / Given name<span class="required">*</span
+                ><input
+                  id="first-name"
+                  placeholder="名"
+                  maxlength="80"
+                  required
+                  autocomplete="given-name"
+              /></label>
+            </div>
+            <div class="field-row">
+              <label class="field"
+                >出生日期<span class="required">*</span
+                ><input
+                  id="birthday"
+                  type="date"
+                  required
+                  autocomplete="bday"
+                  min="1900-01-01" /></label
+              ><label class="field"
+                >界面语言<select id="language">
+                  <option value="ja">日本語 / ja</option>
+                  <option value="en-US">English / en-US</option>
+                  <option value="zh-CN">简体中文 / zh-CN</option>
+                </select></label
+              >
+            </div>
+            <details class="advanced">
+              <summary>
+                连接与更多选项<span>动态 IP · 前置代理 · 邀请码</span>
+              </summary>
+              <div class="advanced-content">
+                <label class="field"
+                  >账号协议指纹<select id="browser-profile">
+                    <option value="auto">Chrome 152 / 自动分配与复用</option>
+                    <option value="chrome152">Chrome 152 / Windows</option>
+                    <option value="chrome152_macos">
+                      Chrome 152 / macOS
+                    </option></select
+                  ><span class="help"
+                    >一邮箱一份身份，加密保存；重试、重启后复用 UA / Client
+                    Hints / TLS
+                    与语言。已有身份请沿用原语言并选择自动复用。</span
+                  ></label
+                >
+                <label class="field"
+                  >注册代理模式<select id="proxy-mode">
+                    <option value="fixed">固定代理 / 原样使用凭据</option>
+                    <option value="dynamic">
+                      动态 IP / 每任务独立 session
+                    </option>
+                  </select></label
+                >
+                <label class="field"
+                  >注册代理<input
+                    id="proxy"
+                    type="password"
+                    autocomplete="off"
+                    placeholder="http://user:pass@host:port"
+                    maxlength="2048"
+                  /><span class="help"
+                    >支持完整 URL 或
+                    host:port:username:password。留空且未启用前置时直连；邮箱
+                    API 独立直连。</span
+                  ></label
+                >
+                <p class="help proxy-explanation" id="dynamic-hint" hidden>
+                  自动替换 lsid / sessid / session /
+                  sid，或在代理用户名、密码中使用
+                  {session}。同任务复用、不同任务隔离；保留国家与 TTL
+                  参数。供应商须支持 sticky session。
+                </p>
+                <label class="consent proxy-toggle"
+                  ><input id="front-proxy-enabled" type="checkbox" /><span
+                    >启用前置代理</span
+                  ></label
+                >
+                <label class="field" id="front-proxy-field" hidden
+                  >前置代理<input
+                    id="front-proxy"
+                    type="password"
+                    autocomplete="off"
+                    placeholder="http://127.0.0.1:7897"
+                    maxlength="2048"
+                    disabled
+                  /><span class="help"
+                    >本机 → 前置代理 → 注册代理 →
+                    Muse。注册代理留空时只经过前置代理。</span
+                  ></label
+                >
+                <label class="consent proxy-toggle"
+                  ><input id="proxy-check" type="checkbox" checked /><span
+                    >注册前与创建前检查出口 IP，变化时停止创建</span
+                  ></label
+                >
+                <div class="proxy-tools">
+                  <button
+                    class="secondary-button"
+                    id="test-proxy"
+                    type="button"
+                  >
+                    测试当前代理
+                  </button>
+                  <button class="text-button" id="install-proxy" type="button">
+                    安装代理链内核
+                  </button>
+                  <span class="help" id="proxy-engine-state"
+                    >前置代理需要独立 Mihomo 内核</span
+                  >
+                </div>
+                <p
+                  class="proxy-result help"
+                  id="proxy-result"
+                  role="status"
+                  aria-live="polite"
+                  hidden
+                ></p>
+                <label class="field" id="proxy-pool-field" hidden
+                  >批量代理池<textarea
+                    id="proxy-pool"
+                    rows="3"
+                    placeholder="每行一个 URL 或 host:port:username:password；留空沿用上方代理"
+                    spellcheck="false"
+                  ></textarea
+                  ><span class="help"
+                    >按邮箱顺序分配，统一应用代理模式与前置代理；连接测试只测试上方单个代理。</span
+                  ></label
+                >
+                <div class="field-row">
+                  <label class="field"
+                    >邀请码（可选）<input
+                      id="invite-code"
+                      maxlength="100"
+                      placeholder="注册并验证后兑换" /></label
+                  ><label class="field"
+                    >验证码等待（秒）<input
+                      id="otp-timeout"
+                      type="number"
+                      min="30"
+                      max="600"
+                      value="180"
+                      required
+                  /></label>
+                </div>
+              </div>
+            </details>
+            <label class="consent"
+              ><input id="consent" type="checkbox" required /><span
+                >我确认以上资料，并同意在注册过程中提交服务端返回的动态条款与披露内容。</span
+              ></label
+            >
+            <div class="form-error" id="form-error" role="alert" hidden></div>
+            <button class="primary-button" type="submit" id="submit-register">
+              <span id="submit-label">开始注册</span
+              ><span aria-hidden="true">↗</span>
+            </button>
+            <p class="form-footnote">
+              <span class="tiny-square"></span>独立 HTTP Session · 本地加密保存
+              · 凭据不会写入日志
+            </p>
+          </form>
+        </section>
+
+        <aside class="right-column">
+          <section class="card progress-card" aria-labelledby="progress-title">
+            <div class="card-heading">
+              <div>
+                <p class="section-kicker">02 / FOLLOW THE FLOW</p>
+                <h2 id="progress-title">执行进度</h2>
+              </div>
+              <span class="live-pill" id="progress-badge">就绪</span>
+            </div>
+            <div class="current-account" id="current-account">
+              等待新任务<span>创建注册后，在这里跟踪每一步。</span>
+            </div>
+            <p class="help fingerprint-summary" id="fingerprint-summary">
+              新账号默认 Chrome 152，每个邮箱独立保存协议指纹。
+            </p>
+            <ol class="steps" id="steps"></ol>
+            <div id="otp-panel" class="otp-panel" hidden>
+              <label for="manual-otp">输入邮箱收到的验证码</label>
+              <div class="otp-controls">
+                <input
+                  id="manual-otp"
+                  type="text"
+                  inputmode="numeric"
+                  pattern="[0-9]{6}"
+                  maxlength="6"
+                  autocomplete="one-time-code"
+                  placeholder="000000"
+                  aria-label="六位验证码"
+                /><button type="button" id="submit-otp">验证</button>
+              </div>
+              <div class="otp-note">
+                <span id="otp-hint">验证码仅提交一次</span
+                ><button type="button" id="resend-otp">重新发送</button>
+              </div>
+            </div>
+            <div class="task-note" id="task-note">
+              任务开始后会实时显示服务端响应。
+            </div>
+            <div class="task-actions">
+              <button class="text-button" type="button" id="export-diagnostics" hidden>
+                导出脱敏诊断
+              </button>
+              <button class="text-button" type="button" id="cancel-task" hidden>
+                停止任务</button
+              ><button
+                class="secondary-button"
+                type="button"
+                id="export-task"
+                hidden
+              >
+                导出账号凭据 ↗
+              </button>
+            </div>
+          </section>
+          <section class="protocol-note">
+            <div class="note-icon">i</div>
+            <div>
+              <h3>结果，按实际响应记录。</h3>
+              <p>
+                创建成功与会话可用分别验证。地区候补、条款失败或网络结果未知，都会保留准确状态。
+              </p>
+            </div>
+            <span class="note-number">/ 01</span>
+          </section>
+        </aside>
+      </div>
+
+      <section
+        class="card history-card"
+        id="accounts"
+        aria-labelledby="history-title"
+      >
+        <div class="card-heading history-heading">
+          <div>
+            <p class="section-kicker">03 / YOUR WORKSPACE</p>
+            <h2 id="history-title">
+              账号与任务记录 <span id="history-count">0</span>
+            </h2>
+          </div>
+          <button class="secondary-button" type="button" id="export-all">
+            导出全部凭据 ↗
+          </button>
+        </div>
+        <div class="table-toolbar">
+          <label class="search"
+            ><span aria-hidden="true">⌕</span
+            ><input
+              id="search"
+              type="search"
+              placeholder="搜索邮箱或任务 ID"
+              aria-label="搜索邮箱或任务 ID" /></label
+          ><label
+            ><span class="sr-only">筛选任务状态</span
+            ><select id="status-filter">
+              <option value="all">全部状态</option>
+              <option value="active">进行中</option>
+              <option value="verified">会话已验证</option>
+              <option value="attention">需要关注</option>
+            </select></label
+          ><button class="text-button" id="refresh" type="button">
+            刷新 ↻
+          </button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>邮箱 / 任务</th>
+                <th>状态</th>
+                <th>创建 / 会话</th>
+                <th>时间</th>
+                <th class="align-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="task-rows"></tbody>
+          </table>
+        </div>
+        <div id="empty-state" class="empty-state">
+          <span class="empty-mark">m<span>·</span></span>
+          <h3>第一封邮件，从这里出发。</h3>
+          <p>还没有注册任务。填写上方资料，创建你的第一个账号。</p>
+        </div>
+        <div class="table-footer">
+          <span id="table-summary">0 条记录</span
+          ><span>会话凭据使用本机密钥加密保存</span>
+        </div>
+      </section>
+      <section class="card event-card" id="event-card" hidden>
+        <div class="event-heading">
+          <h3>请求时间线</h3>
+          <span class="mono">SANITIZED LOG</span>
+        </div>
+        <ol id="event-list"></ol>
+      </section>
+      <footer class="main-footer">
+        <span>MUSE / REGISTRATION STUDIO</span
+        ><span>每个步骤，都有迹可循。</span>
+      </footer>
+    </main>
+
+    <dialog id="guide">
+      <div class="dialog-heading">
+        <div>
+          <p class="section-kicker">QUICK GUIDE</p>
+          <h2>开始之前</h2>
+        </div>
+        <button type="button" id="guide-close" aria-label="关闭使用指南">
+          ×
+        </button>
+      </div>
+      <ol class="guide-list">
+        <li>
+          <strong>准备邮箱与资料</strong>
+          <p>
+            填写可接收 Muse / Meta 邮件的邮箱、真实姓名与年满 18
+            周岁的生日。批量模式会共用填写的资料。
+          </p>
+        </li>
+        <li>
+          <strong>选择收码方式</strong>
+          <p>
+            手动输入收到的 6 位数字，或提供独立邮箱
+            API。自动模式只读取发送后、带时区时间戳的最新验证码。
+          </p>
+          <code>[{"otp":"123456","time":"2026-11-16T00:00:00Z"}]</code>
+        </li>
+        <li>
+          <strong>查看状态并导出</strong>
+          <p>
+            “会话已验证”表示 /api/hatch/invite 返回有效 JSON 且取得
+            hatch_sess，不等于原生输入行为一致或其他未检测的权限。Meta FRL token
+            会明确标注，不会冒充 Muse access token。
+          </p>
+        </li>
+        <li>
+          <strong>中断与结果未知</strong>
+          <p>
+            停止会等待已发出的请求返回。服务重启不会恢复或重复提交注册；历史结果与加密凭据会保留。账号创建结果未知时，请先检查邮箱。
+          </p>
+        </li>
+      </ol>
+      <div class="guide-bottom">
+        数据保存在本项目 data 目录，备份需同时保留数据库与 secret.key。
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </body>
+</html>

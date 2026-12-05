@@ -1,0 +1,4 @@
+# Muse Suite — Danh sách tài khoản đầu vào (mỗi dòng 4 cột phân cách bằng dấu |)
+# Định dạng: email|mail_password|refresh_token|client_id
+# Ví dụ:
+# example@hotmail.com|MailPass123|M.C514_BAY.0.U.-Cp...|9e5f94bc-e8a4-4e73-b8be-63364c29d753

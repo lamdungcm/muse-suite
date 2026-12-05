@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outlook Inbox Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- LEFT COLUMN: Email Accounts Sidebar -->
+    <aside class="sidebar" aria-label="Danh sách email tài khoản">
+      <header class="pane-header sidebar-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>Inbox Studio</h1>
+            <span class="brand-sub" id="account-count-badge">0 tài khoản</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="theme-toggle" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="reload-accounts-btn" title="Nạp lại tk.txt" aria-label="Nạp lại danh sách tài khoản từ tk.txt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="mode-switcher-wrap">
+        <div class="mode-switcher" id="mode-switcher" role="tablist" aria-label="Chế độ đọc thư">
+          <button type="button" class="mode-btn is-active" data-mode="inbox" role="tab" aria-selected="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+              <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+            </svg>
+            <span>Hộp thư</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="batch" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+            <span>Quét hàng loạt</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="search-section">
+        <label class="search-box" for="account-search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="account-search"
+            type="search"
+            placeholder="Tìm theo tên email... (/)"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Tìm theo tên email"
+          />
+          <button type="button" class="search-clear" id="account-search-clear" title="Xóa tìm kiếm" aria-label="Xóa tìm kiếm email" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </label>
+        <div class="search-meta">
+          <span id="account-filter-meta">Hiển thị tất cả</span>
+          <span class="kbd-hint">/</span>
+        </div>
+      </div>
+
+      <div class="scroll-area account-list" id="account-list" role="listbox" aria-label="Danh sách tài khoản"></div>
+
+      <footer class="sidebar-footer">
+        <span class="status-dot" id="sidebar-status-dot"></span>
+        <span class="status-text" id="sidebar-status-text">Sẵn sàng</span>
+      </footer>
+    </aside>
+
+    <div class="resizer" data-resize="left" role="separator" aria-orientation="vertical" aria-label="Thay đổi độ rộng cột danh sách email"></div>
+
+    <!-- MIDDLE COLUMN: Inbox Messages List -->
+    <section class="message-pane" aria-label="Danh sách thư">
+      <header class="pane-header message-header">
+        <div class="active-account-wrap">
+          <div class="active-account-title-row">
+            <h2 id="active-account-title">Chưa chọn email</h2>
+            <button type="button" class="icon-btn icon-btn-sm" id="copy-active-email-btn" title="Sao chép địa chỉ email" aria-label="Sao chép địa chỉ email" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+              </svg>
+            </button>
+          </div>
+          <p class="active-account-sub" id="active-account-sub">Chọn một email ở cột bên trái để đọc hộp thư</p>
+        </div>
+
+        <div class="message-controls">
+          <label class="limit-wrap" for="limit-select" title="Số lượng thư tải về">
+            <span>Số thư</span>
+            <select id="limit-select" aria-label="Số thư">
+              <option value="5">5</option>
+              <option value="10" selected>10</option>
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <button type="button" class="btn-primary-soft" id="refresh-inbox-btn" disabled title="Tải lại hộp thư (R)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Tải lại</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="search-section search-section-middle">
+        <label class="search-box" for="message-search">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="message-search"
+            type="search"
+            placeholder="Tìm theo tiêu đề, người gửi..."
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Tìm thư trong hộp thư"
+          />
+          <button type="button" class="search-clear" id="message-search-clear" title="Xóa lọc thư" aria-label="Xóa lọc thư" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </label>
+        <div class="search-meta">
+          <span id="message-filter-meta">Chưa tải hộp thư</span>
+          <span class="kbd-hint">↑ ↓</span>
+        </div>
+      </div>
+
+      <div id="message-error-banner" class="error-banner" hidden>
+        <div class="error-banner-body">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="12" />
+            <line x1="12" x2="12.01" y1="16" y2="16" />
+          </svg>
+          <span id="message-error-text"></span>
+        </div>
+        <button type="button" class="btn-retry" id="message-retry-btn">Thử lại</button>
+      </div>
+
+      <div class="scroll-area message-list" id="message-list" role="listbox" aria-label="Danh sách thư trong hộp thư"></div>
+    </section>
+
+    <!-- MIDDLE COLUMN (BATCH MODE): Batch Sender & OTP Scanner -->
+    <section class="batch-pane" id="batch-pane" hidden aria-label="Quét thư hàng loạt theo người gửi">
+      <header class="pane-header batch-header">
+        <div class="batch-title-wrap">
+          <h2>Quét hàng loạt &amp; OTP</h2>
+          <p class="active-account-sub">Lọc thư theo người gửi &amp; trích xuất OTP từng tài khoản</p>
+        </div>
+        <button type="button" class="btn-outline" id="batch-copy-all-btn" disabled title="Sao chép tất cả OTP tìm thấy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <span>Copy tất cả OTP</span>
+        </button>
+      </header>
+
+      <div class="batch-controls-card">
+        <div class="batch-input-row">
+          <label class="search-box batch-sender-box" for="batch-sender-input">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            <input
+              id="batch-sender-input"
+              type="search"
+              placeholder="Người gửi (VD: notification@email.meta.com)..."
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Lọc theo địa chỉ hoặc tên người gửi"
+            />
+            <button type="button" class="search-clear" id="batch-sender-clear" title="Xóa người gửi" aria-label="Xóa người gửi" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </label>
+          <button type="button" class="btn-primary-solid" id="batch-start-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+            <span>Quét hàng loạt</span>
+          </button>
+        </div>
+
+        <div class="preset-row" aria-label="Gợi ý người gửi nhanh">
+          <span class="preset-label">Nhanh:</span>
+          <button type="button" class="preset-chip" data-sender="notification@email.meta.com">notification@email.meta.com</button>
+          <button type="button" class="preset-chip" data-sender="accountprotection.microsoft.com">Microsoft</button>
+          <button type="button" class="preset-chip" data-sender="">Tất cả người gửi</button>
+        </div>
+
+        <div class="batch-options-row">
+          <label class="checkbox-pill" for="batch-unread-only">
+            <input type="checkbox" id="batch-unread-only" checked />
+            <span>Chỉ thư chưa đọc</span>
+          </label>
+
+          <label class="limit-wrap" for="batch-limit-select" title="Số thư tối đa mỗi tài khoản">
+            <span>Tối đa</span>
+            <select id="batch-limit-select" aria-label="Số thư tối đa mỗi tài khoản">
+              <option value="5">5 thư/acc</option>
+              <option value="10" selected>10 thư/acc</option>
+              <option value="20">20 thư/acc</option>
+            </select>
+          </label>
+
+          <label class="limit-wrap" for="batch-scope-select" title="Phạm vi tài khoản quét">
+            <span>Phạm vi</span>
+            <select id="batch-scope-select" aria-label="Phạm vi tài khoản quét">
+              <option value="all" selected>Tất cả tài khoản</option>
+              <option value="filtered">Theo lọc bên trái</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="batch-summary-bar" id="batch-summary-bar" hidden>
+        <div class="batch-progress-track" aria-hidden="true">
+          <div class="batch-progress-fill" id="batch-progress-bar"></div>
+        </div>
+        <div class="batch-kpis">
+          <span class="kpi-pill">Đã quét: <strong id="batch-kpi-scanned">0/0</strong></span>
+          <span class="kpi-pill">Thư khớp: <strong id="batch-kpi-mails">0</strong></span>
+          <span class="kpi-pill kpi-success">OTP: <strong id="batch-kpi-otps">0</strong></span>
+          <span class="kpi-pill kpi-danger" id="batch-kpi-errors-wrap" hidden>Lỗi: <strong id="batch-kpi-errors">0</strong></span>
+        </div>
+        <div class="batch-filter-bar" id="batch-filter-bar" role="group" aria-label="Lọc kết quả quét">
+          <button type="button" class="filter-pill is-active" data-filter="all">Tất cả</button>
+          <button type="button" class="filter-pill" data-filter="with-mails">Có thư</button>
+          <button type="button" class="filter-pill" data-filter="with-otp">Có OTP</button>
+          <button type="button" class="filter-pill" data-filter="errors">Lỗi</button>
+        </div>
+      </div>
+
+      <div class="scroll-area batch-results" id="batch-results"></div>
+    </section>
+
+    <div class="resizer" data-resize="middle" role="separator" aria-orientation="vertical" aria-label="Thay đổi độ rộng cột danh sách thư"></div>
+
+    <!-- RIGHT COLUMN: Message Reading Pane -->
+    <main class="reader-pane" aria-label="Nội dung thư">
+      <!-- Empty / Welcome State -->
+      <div class="reader-empty" id="reader-empty">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="8" y="14" width="48" height="36" rx="8" stroke="currentColor" stroke-width="2" />
+            <path d="M12 20l18.2 12.6a3.2 3.2 0 0 0 3.6 0L52 20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <circle cx="50" cy="16" r="6" fill="var(--accent)" opacity="0.18" />
+            <circle cx="50" cy="16" r="3" fill="var(--accent)" />
+          </svg>
+        </div>
+        <h3 id="reader-empty-title">Chọn một email để bắt đầu</h3>
+        <p id="reader-empty-desc">
+          Bấm vào tài khoản ở cột bên trái để tải danh sách thư ở giữa, sau đó bấm vào từng thư để xem nội dung chi tiết tại đây.
+        </p>
+        <div class="shortcut-grid">
+          <div class="shortcut-pill"><kbd>/</kbd><span>Tìm email</span></div>
+          <div class="shortcut-pill"><kbd>↑</kbd><kbd>↓</kbd><span>Chuyển thư</span></div>
+          <div class="shortcut-pill"><kbd>R</kbd><span>Tải lại Inbox</span></div>
+        </div>
+      </div>
+
+      <!-- Reader Content View -->
+      <article class="reader-article" id="reader-article" hidden>
+        <header class="reader-header">
+          <div class="reader-top-row">
+            <h2 class="reader-subject" id="reader-subject"></h2>
+            <div class="reader-actions">
+              <div class="segmented" id="view-mode-toggle" role="group" aria-label="Chế độ xem nội dung" hidden>
+                <button type="button" class="seg-btn is-active" data-mode="html">HTML</button>
+                <button type="button" class="seg-btn" data-mode="text">Văn bản</button>
+              </div>
+              <button type="button" class="btn-outline" id="copy-body-btn" title="Sao chép nội dung văn bản">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                </svg>
+                <span>Sao chép</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="reader-meta-row">
+            <div class="sender-block">
+              <div class="avatar avatar-lg" id="reader-avatar" aria-hidden="true"></div>
+              <div class="sender-details">
+                <div class="sender-line">
+                  <span class="sender-name" id="reader-sender-name"></span>
+                  <span class="sender-address" id="reader-sender-email"></span>
+                </div>
+                <div class="recipient-line">
+                  <span>Đến: </span>
+                  <span id="reader-to"></span>
+                </div>
+              </div>
+            </div>
+            <time class="reader-date" id="reader-date"></time>
+          </div>
+
+          <!-- Detected OTP quick-copy banner -->
+          <div class="otp-banner" id="otp-banner" hidden>
+            <div class="otp-info">
+              <span class="otp-badge">Mã xác minh phát hiện</span>
+              <code class="otp-code" id="otp-code"></code>
+            </div>
+            <button type="button" class="btn-otp-copy" id="copy-otp-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+              </svg>
+              <span>Copy mã</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="reader-error-banner" class="error-banner reader-error" hidden>
+          <div class="error-banner-body">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" x2="12" y1="8" y2="12" />
+              <line x1="12" x2="12.01" y1="16" y2="16" />
+            </svg>
+            <span id="reader-error-text"></span>
+          </div>
+          <button type="button" class="btn-retry" id="reader-retry-btn">Thử lại</button>
+        </div>
+
+        <!-- Loading Skeleton for Body -->
+        <div class="reader-skeleton" id="reader-skeleton" hidden>
+          <div class="skeleton skeleton-line w-85"></div>
+          <div class="skeleton skeleton-line w-70"></div>
+          <div class="skeleton skeleton-line w-95"></div>
+          <div class="skeleton skeleton-line w-60"></div>
+          <div class="skeleton skeleton-block"></div>
+        </div>
+
+        <!-- Reading Surface -->
+        <div class="reader-body-wrap" id="reader-body-wrap">
+          <div class="html-sheet" id="reader-html-sheet" hidden>
+            <iframe
+              id="reader-html-frame"
+              class="html-frame"
+              sandbox=""
+              referrerpolicy="no-referrer"
+              title="Nội dung HTML của thư"
+            ></iframe>
+          </div>
+          <pre class="reader-plain" id="reader-plain" hidden></pre>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <div class="toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

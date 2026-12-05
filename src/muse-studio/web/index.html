@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muse Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          </div>
+          <div class="brand-info">
+            <h1>Muse Tool</h1>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="engine-pill" id="engine-pill">
+            <span class="engine-dot" id="engine-dot"></span>
+            <span id="engine-status-text">Sẵn sàng</span>
+          </div>
+          <button type="button" class="btn-outline btn-otp-trigger" id="open-otp-btn" title="Đọc mã OTP tự động nhận diện Hotmail / TempMail">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m3 7 9 6 9-6" />
+            </svg>
+            <span>Đọc OTP</span>
+          </button>
+          <button type="button" class="btn-outline" id="open-export-btn" title="Xuất file thông tin toàn bộ tài khoản kèm trạng thái">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Xuất file</span>
+          </button>
+          <button type="button" class="btn-outline privacy-toggle-btn" id="privacy-toggle" title="Ẩn / Hiện Email &amp; Mật khẩu" aria-pressed="false">
+            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+              <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+              <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+              <line x1="2" y1="2" x2="22" y2="22" />
+            </svg>
+            <span id="privacy-toggle-label">Ẩn Mail/MK</span>
+          </button>
+          <button type="button" class="icon-btn" id="theme-toggle" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+          <button type="button" class="btn-outline" id="reload-btn" title="Nạp lại dữ liệu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>Nạp lại</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <!-- KPI CARDS -->
+      <section class="kpi-grid" aria-label="Tổng quan trạng thái">
+        <div class="kpi-card">
+          <div class="kpi-head">
+            <span class="kpi-label">Tổng tài khoản</span>
+            <span class="kpi-value" id="kpi-total">0</span>
+          </div>
+          <div class="kpi-sub" id="kpi-pending-sub">0 chờ</div>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <div class="kpi-head">
+            <span class="kpi-label">Đang chạy</span>
+            <span class="kpi-value" id="kpi-running">0</span>
+          </div>
+          <div class="kpi-sub" id="kpi-workers-sub">0 luồng</div>
+        </div>
+        <div class="kpi-card kpi-created">
+          <div class="kpi-head">
+            <span class="kpi-label">Đã tạo</span>
+            <span class="kpi-value" id="kpi-created">0</span>
+          </div>
+          <div class="kpi-sub">Chờ ref / đổi MK</div>
+        </div>
+        <div class="kpi-card kpi-success">
+          <div class="kpi-head">
+            <span class="kpi-label">Hoàn thành</span>
+            <span class="kpi-value" id="kpi-done">0</span>
+          </div>
+          <div class="kpi-sub" id="kpi-ref-sub">0 mã còn lượt</div>
+        </div>
+        <div class="kpi-card kpi-danger">
+          <div class="kpi-head">
+            <span class="kpi-label">Lỗi (FAIL)</span>
+            <span class="kpi-value" id="kpi-fail">0</span>
+          </div>
+          <div class="kpi-sub" id="kpi-fail-sub">Bấm dòng để xem</div>
+        </div>
+      </section>
+
+      <!-- CONTROL PANEL -->
+      <section class="control-card" aria-label="Cấu hình &amp; điều khiển chạy">
+        <div class="control-grid">
+          <div class="field-group">
+            <label class="field-label" for="cfg-jobs">Số luồng</label>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" id="jobs-dec" aria-label="Giảm số luồng">−</button>
+              <input type="number" id="cfg-jobs" min="1" max="20" value="2" />
+              <button type="button" class="stepper-btn" id="jobs-inc" aria-label="Tăng số luồng">+</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cfg-password">Mật khẩu mặc định</label>
+            <div class="input-with-btn">
+              <input type="password" id="cfg-password" value="LamDung134" autocomplete="off" />
+              <button type="button" class="input-eye" id="toggle-pw-vis" title="Hiện / Ẩn mật khẩu" aria-label="Hiện hoặc ẩn mật khẩu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cfg-retries">Đổi VPN</label>
+            <input type="number" id="cfg-retries" min="1" max="50" value="20" class="text-input" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cfg-mode">Chế độ giả lập</label>
+            <select id="cfg-mode" class="text-input">
+              <option value="auto_create" selected>Tự dùng tab sẵn, hết tạo mới</option>
+              <option value="reuse_numbered">Chỉ dùng tab số (1, 2, 3...)</option>
+              <option value="attach">Gắn vào tab đang mở</option>
+              <option value="clone">Luôn clone mới từ Rvc64</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="cfg-mail-mode">Chế độ mail</label>
+            <select id="cfg-mail-mode" class="text-input">
+              <option value="hotmail" selected>Hotmail / Outlook</option>
+              <option value="tempmail">TempMail (mail.tm)</option>
+            </select>
+          </div>
+
+          <div class="field-group" id="mail-mode-hotmail-slot">
+            <span class="field-label">Nguồn mail</span>
+            <button type="button" class="btn-outline btn-import-mail" id="open-import-mail-btn" title="Nhập danh sách email|mk|oauth">
+              <span>Nhập mail (0)</span>
+            </button>
+          </div>
+
+          <div class="field-group" id="mail-mode-tempmail-slot" hidden>
+            <label class="field-label" for="cfg-tempmail-count">Số nick tạo</label>
+            <input type="number" id="cfg-tempmail-count" min="1" max="500" value="5" class="text-input mono" />
+          </div>
+        </div>
+
+        <div class="control-footer">
+          <div class="toggle-row">
+            <label class="checkbox-pill" for="cfg-arrange-windows">
+              <input type="checkbox" id="cfg-arrange-windows" checked />
+              <span>Tự sắp xếp cửa sổ</span>
+            </label>
+            <label class="checkbox-pill" for="cfg-delete-vm">
+              <input type="checkbox" id="cfg-delete-vm" checked />
+              <span>Tự xóa giả lập sau chạy</span>
+            </label>
+            <label class="checkbox-pill" for="cfg-skip-created">
+              <input type="checkbox" id="cfg-skip-created" checked />
+              <span>Bỏ qua đã tạo</span>
+            </label>
+            <label class="checkbox-pill" for="cfg-skip-done">
+              <input type="checkbox" id="cfg-skip-done" checked />
+              <span>Bỏ qua DONE</span>
+            </label>
+          </div>
+
+          <div class="run-actions">
+            <button type="button" class="btn-outline" id="run-selected-btn" hidden>
+              <span>Bỏ chọn (0)</span>
+            </button>
+            <button type="button" class="btn-primary" id="start-run-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 3 20 12 6 21 6 3" />
+              </svg>
+              <span>Bắt đầu chạy</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="load-error-banner" class="error-banner" hidden></div>
+
+      <!-- NAVIGATION TABS -->
+      <div class="tabs-bar">
+        <div class="tabs-list" id="main-tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" data-tab="accounts" role="tab" aria-selected="true">
+            Danh sách đăng ký <span class="tab-badge" id="tab-badge-accounts">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="refs" role="tab" aria-selected="false">
+            Kho mã mời <span class="tab-badge" id="tab-badge-refs">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="logs" role="tab" aria-selected="false">
+            Nhật ký &amp; Kết quả <span class="tab-badge" id="tab-badge-logs">0</span>
+          </button>
+          <button type="button" class="tab-btn" data-tab="instances" role="tab" aria-selected="false">
+            Giả lập <span class="tab-badge" id="tab-badge-instances">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: ACCOUNTS & REGISTRATION INFO -->
+      <section class="tab-panel" id="panel-accounts">
+        <div class="toolbar-row">
+          <label class="search-box" for="account-search">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input id="account-search" type="search" placeholder="Tìm email, mã mời, ghi chú, múi giờ..." autocomplete="off" />
+          </label>
+          <div class="filter-pills" id="account-filters">
+            <button type="button" class="filter-pill is-active" data-filter="all">Tất cả</button>
+            <button type="button" class="filter-pill" data-filter="pending">Chờ chạy</button>
+            <button type="button" class="filter-pill" data-filter="running">Đang chạy</button>
+            <button type="button" class="filter-pill" data-filter="created">Đã tạo</button>
+            <button type="button" class="filter-pill" data-filter="done">Hoàn thành</button>
+            <button type="button" class="filter-pill" data-filter="verify">Xác minh</button>
+            <button type="button" class="filter-pill" data-filter="dead">Acc chết</button>
+            <button type="button" class="filter-pill" data-filter="fail">Lỗi</button>
+            <button type="button" class="filter-pill" id="batch-filter-pill" data-filter="batch" hidden>Đợt theo dõi (0)</button>
+          </div>
+        </div>
+
+        <div class="selection-bar" id="selection-bar" hidden>
+          <span class="selection-count" id="selection-count-label">Đã chọn 0 tài khoản</span>
+          <div class="selection-actions">
+            <button type="button" class="btn-outline btn-open-acc btn-sm" id="open-selected-accounts-btn">Mở nick đã chọn</button>
+            <button type="button" class="btn-outline btn-check-video btn-sm" id="check-video-selected-btn">Check tạo video</button>
+            <button type="button" class="btn-outline btn-sm" id="copy-selected-email-btn">Copy Mail</button>
+            <button type="button" class="btn-outline btn-continue-sub btn-sm" id="copy-selected-full-btn">Copy Full</button>
+            <div class="status-assign-group">
+              <select id="bulk-status-select" class="select-sm" aria-label="Chọn trạng thái mới">
+                <option value="dead">Acc chết / Bị quét</option>
+                <option value="verify">Chờ xác minh</option>
+                <option value="created">Đã tạo thành công</option>
+                <option value="done">Hoàn thành</option>
+                <option value="pending">Chờ chạy</option>
+                <option value="auto">Tự động theo kết quả</option>
+              </select>
+              <button type="button" class="btn-outline btn-sm" id="apply-bulk-status-btn">Chuyển trạng thái</button>
+            </div>
+            <div class="note-assign-group">
+              <input type="text" id="bulk-note-input" class="input-sm" maxlength="240" placeholder="Nhập ghi chú..." aria-label="Ghi chú hàng loạt" />
+              <button type="button" class="btn-outline btn-sm" id="apply-bulk-note-btn">Gắn ghi chú</button>
+            </div>
+            <button type="button" class="btn-outline btn-sm" id="clear-selection-bar-btn">Bỏ chọn</button>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="account-table-head">
+            <label class="col-check"><input type="checkbox" id="select-all-accounts" aria-label="Chọn tất cả" /></label>
+            <span class="col-account">Tài khoản &amp; Giả lập</span>
+            <span class="col-note">Ghi chú</span>
+            <span class="col-info">Thông tin &amp; Bước phụ (Ref / Đổi MK / OTP)</span>
+            <span class="col-actions">Thao tác</span>
+          </div>
+          <div class="account-rows" id="account-rows"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: REFERRAL POOL -->
+      <section class="tab-panel" id="panel-refs" hidden>
+        <div class="ref-add-card">
+          <div class="ref-add-title">Thêm mã mời mới vào ref.txt</div>
+          <form class="ref-add-form" id="ref-add-form">
+            <input type="email" id="ref-email-input" class="text-input" placeholder="Email (VD: abc@outlook.com)" required />
+            <input type="text" id="ref-code-input" class="text-input mono" placeholder="Mã mời (VD: FMS16V)" maxlength="12" required />
+            <button type="submit" class="btn-primary-soft">Thêm mã mời</button>
+          </form>
+        </div>
+        <div class="ref-grid" id="ref-grid"></div>
+      </section>
+
+      <!-- TAB 3: LOGS & RESULTS -->
+      <section class="tab-panel" id="panel-logs" hidden>
+        <div class="split-panel">
+          <div class="card-block">
+            <div class="card-head">
+              <h3>Nhật ký chạy trực tiếp</h3>
+              <span class="muted-text" id="log-count-label">0 dòng</span>
+            </div>
+            <div class="log-console" id="log-console"></div>
+          </div>
+
+          <div class="card-block">
+            <div class="card-head">
+              <h3>Lịch sử ket_qua.txt</h3>
+              <button type="button" class="btn-outline btn-sm" id="copy-all-done-btn">Copy tất cả DONE</button>
+            </div>
+            <div class="result-list" id="result-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: BLUESTACKS INSTANCES -->
+      <section class="tab-panel" id="panel-instances" hidden>
+        <div class="instance-grid" id="instance-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SLIDE-OVER DETAIL INSPECTOR DRAWER -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="detail-drawer" id="detail-drawer" aria-label="Chi tiết tài khoản" hidden>
+    <header class="drawer-header">
+      <div class="drawer-title-wrap">
+        <span class="status-chip" id="drawer-status-chip">Chờ chạy</span>
+        <h2 id="drawer-email">email@outlook.com</h2>
+      </div>
+      <button type="button" class="icon-btn" id="drawer-close-btn" aria-label="Đóng chi tiết">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- MODAL: IMPORT HOTMAIL / OUTLOOK -->
+  <div class="modal-backdrop" id="import-mail-modal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="import-mail-title">
+      <header class="modal-header">
+        <div>
+          <h2 id="import-mail-title">Nhập Hotmail / Outlook</h2>
+          <p class="modal-sub">Định dạng bắt buộc: <code class="mono">email|mk|refresh_token|client_id</code> (1 dòng / nick)</p>
+        </div>
+        <button type="button" class="icon-btn" id="import-mail-close" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <textarea id="import-mail-textarea" class="modal-textarea mono" rows="8" placeholder="example@outlook.com|mailpass123|M.C513_BL2...|9e5f94bc-e8a4-4e73-b8be-63364c29d753"></textarea>
+        <div class="modal-row-between">
+          <div class="radio-row">
+            <label class="checkbox-pill">
+              <input type="radio" name="import-mode" value="append" checked />
+              <span>Thêm vào danh sách</span>
+            </label>
+            <label class="checkbox-pill">
+              <input type="radio" name="import-mode" value="replace" />
+              <span>Thay thế danh sách cũ</span>
+            </label>
+          </div>
+          <span class="muted-text mono" id="import-mail-preview">0 dòng</span>
+        </div>
+        <div class="error-banner" id="import-mail-error" hidden></div>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="btn-outline" id="import-mail-cancel">Đóng</button>
+        <button type="button" class="btn-primary" id="import-mail-submit">Lưu danh sách</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: EXPORT ACCOUNTS FILE -->
+  <div class="modal-backdrop" id="export-file-modal" hidden>
+    <div class="modal-dialog modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="export-file-title">
+      <header class="modal-header">
+        <div>
+          <h2 id="export-file-title">Xuất file thông tin tài khoản</h2>
+          <p class="modal-sub" id="export-file-summary">Bao gồm tất cả tài khoản và trạng thái hiện tại</p>
+        </div>
+        <button type="button" class="icon-btn" id="export-file-close" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <label class="checkbox-pill">
+          <input type="checkbox" id="export-filtered-only" />
+          <span>Chỉ xuất theo bộ lọc / tìm kiếm đang hiển thị</span>
+        </label>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="export-include-oauth" checked />
+          <span>Kèm OAuth2 (refresh_token | client_id) của Hotmail</span>
+        </label>
+        <div class="error-banner" id="export-file-error" hidden></div>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="btn-outline" id="export-file-cancel">Đóng</button>
+        <button type="button" class="btn-outline" id="export-csv-btn">Tải .CSV (Excel)</button>
+        <button type="button" class="btn-primary" id="export-txt-btn">Tải .TXT</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: READ OTP AUTO -->
+  <div class="modal-backdrop" id="otp-modal" hidden>
+    <div class="modal-dialog modal-dialog-lg" role="dialog" aria-modal="true" aria-labelledby="otp-modal-title">
+      <header class="modal-header">
+        <div>
+          <h2 id="otp-modal-title">Đọc OTP tự động</h2>
+          <p class="modal-sub">Tự nhận diện Hotmail/Outlook (<code class="mono">email|mk|oauth</code>), TempMail mail.tm (<code class="mono">email|mk</code>) hoặc chỉ <code class="mono">email</code> đã lưu</p>
+        </div>
+        <button type="button" class="icon-btn" id="otp-modal-close" aria-label="Đóng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+      <div class="modal-body">
+        <div class="otp-controls-top">
+          <select id="otp-account-select" class="text-input" aria-label="Chọn nhanh từ danh sách">
+            <option value="">-- Chọn nhanh từ danh sách tài khoản --</option>
+          </select>
+          <span class="info-pill mono" id="otp-detect-preview">Tự nhận diện định dạng</span>
+        </div>
+        <textarea id="otp-input" class="modal-textarea mono" rows="2" placeholder="Dán email|mk|refresh_token|client_id hoặc email|mk (mail.tm) hoặc chỉ email..."></textarea>
+        <div class="otp-filter-row">
+          <input type="text" id="otp-sender-filter" class="text-input" placeholder="Lọc người gửi (VD: meta, facebook) — bỏ trống để đọc tất cả" />
+          <div class="otp-sender-pills">
+            <button type="button" class="filter-pill is-active" data-otp-sender="">Tất cả</button>
+            <button type="button" class="filter-pill" data-otp-sender="meta">Meta / Muse</button>
+          </div>
+          <button type="button" class="btn-primary" id="otp-read-btn">Đọc OTP</button>
+        </div>
+        <div class="error-banner" id="otp-error" hidden></div>
+        <div id="otp-result-box" class="otp-result-box" hidden></div>
+      </div>
+      <footer class="modal-footer">
+        <button type="button" class="btn-outline" id="otp-modal-cancel">Đóng</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

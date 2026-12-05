@@ -1,0 +1,49 @@
+# Build outputs & large binaries
+staging/
+dist/
+_pyi_work/
+_update_pkg/
+_update_cache/
+.venv-http/
+tools/
+*.spec.bak
+
+# Archives, disk images, APKs & executables
+*.7z
+*.zip
+*.rar
+*.tar
+*.gz
+*.vhd
+*.vhdx
+*.vdi
+*.bvs
+*.apk
+*.xapk
+*.exe
+*.dll
+*.sys
+*.sha256
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Runtime data, logs, secrets & user files
+logs/
+backups/
+work/
+data/
+*.log
+*.sqlite3
+*.db
+*.key
+*.pem
+*.pfx
+*.env
+*.bak
+tempmail_created.txt
+ref.txt.bak
+ket_qua.txt.bak
+tk.txt.bak
