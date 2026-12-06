@@ -34,6 +34,8 @@
     confirmDeleteInst: null,
     confirmDeleteTimer: null,
     deletingInsts: new Set(),
+    otpModalEmails: [],
+    otpActiveEmail: "",
   };
 
   const els = {
@@ -95,6 +97,7 @@
     selectionCountLabel: document.getElementById("selection-count-label"),
     openSelectedAccountsBtn: document.getElementById("open-selected-accounts-btn"),
     checkVideoSelectedBtn: document.getElementById("check-video-selected-btn"),
+    readOtpSelectedBtn: document.getElementById("read-otp-selected-btn"),
     copySelectedEmailBtn: document.getElementById("copy-selected-email-btn"),
     copySelectedFullBtn: document.getElementById("copy-selected-full-btn"),
     bulkStatusSelect: document.getElementById("bulk-status-select"),
@@ -145,7 +148,10 @@
     otpModal: document.getElementById("otp-modal"),
     otpModalClose: document.getElementById("otp-modal-close"),
     otpModalCancel: document.getElementById("otp-modal-cancel"),
-    otpAccountSelect: document.getElementById("otp-account-select"),
+    otpSelectedChips: document.getElementById("otp-selected-chips"),
+    otpPicker: document.getElementById("otp-picker"),
+    otpAccountSearch: document.getElementById("otp-account-search"),
+    otpAccountSuggestions: document.getElementById("otp-account-suggestions"),
     otpDetectPreview: document.getElementById("otp-detect-preview"),
     otpInput: document.getElementById("otp-input"),
     otpSenderFilter: document.getElementById("otp-sender-filter"),
@@ -451,6 +457,10 @@
       els.checkVideoSelectedBtn.title = eligibleVideoSelected > 0
         ? `Tự login & hỏi Muse xem ${eligibleVideoSelected} nick đã tạo có tạo được video không`
         : "Chỉ dùng được cho các nick Đã tạo hoặc Hoàn thành";
+    }
+    if (els.readOtpSelectedBtn) {
+      els.readOtpSelectedBtn.disabled = selCount === 0;
+      els.readOtpSelectedBtn.textContent = selCount > 1 ? `Đọc OTP (${selCount})` : "Đọc OTP";
     }
   }
 
@@ -1720,16 +1730,47 @@
     }
   }
 
-  function previewOtpFormat(raw) {
-    const line = String(raw || "")
+  function getOrderedCheckedEmails() {
+    const accs = (state.data && state.data.accounts) || [];
+    const ordered = accs
+      .filter((a) => state.selectedEmails.has(a.address))
+      .map((a) => a.address);
+    if (ordered.length) return ordered;
+    return Array.from(state.selectedEmails);
+  }
+
+  function normalizeOtpRawLines(raw) {
+    const lines = String(raw || "")
+      .replace(/[\ufeff\u200b\u200c\u200d\u2060]/g, "")
       .split(/\r?\n/)
       .map((s) => s.trim())
-      .find((s) => s && !s.startsWith("#")) || "";
+      .filter((s) => s && !s.startsWith("#"));
+    if (!lines.length) return "";
+    let line = lines[0];
+    if (lines.length > 1 && line.includes("@") && !lines.slice(1).some((n) => n.includes("@"))) {
+      for (let i = 1; i < lines.length; i += 1) {
+        const nxt = lines[i];
+        if (/[|;:,/]$/.test(line) || /^[|;:,/]/.test(nxt)) {
+          line += nxt;
+        } else if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(nxt) || /^(M\.|0\.A|1\.A)/.test(nxt)) {
+          line += `|${nxt}`;
+        } else {
+          line += nxt;
+        }
+      }
+    }
+    return line;
+  }
+
+  function previewOtpFormat(raw) {
+    const line = normalizeOtpRawLines(raw);
     if (!line) return "Tự nhận diện định dạng";
     const hasUuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(line);
+    const hasMsToken = /(?:^|[|;,\t:/\s])(?:M\.|0\.A|1\.A)\S{20,}/.test(line);
     const isMsDomain = /@(?:outlook|hotmail|live|msn|windowslive)\./i.test(line);
+    if (hasUuid && hasMsToken) return "Hotmail/Outlook OAuth2";
     if (hasUuid) return "Hotmail/Outlook OAuth2";
-    const sep = line.includes("|") ? "|" : line.includes(";") ? ";" : line.includes("\t") ? "\t" : (line.includes(":") && !line.includes(" ")) ? ":" : " ";
+    const sep = line.includes("|") ? "|" : line.includes(";") ? ";" : line.includes("\t") ? "\t" : line.includes(",") ? "," : (line.includes(":") && !line.includes(" ")) ? ":" : " ";
     const parts = line.split(sep).map((s) => s.trim()).filter(Boolean);
     if (parts.length === 1) return isMsDomain ? "Hotmail (tra danh sách)" : "Tra từ danh sách";
     if (isMsDomain) return "Hotmail (thiếu OAuth2)";
@@ -1741,44 +1782,164 @@
     els.otpDetectPreview.textContent = previewOtpFormat(els.otpInput.value);
   }
 
-  function populateOtpAccountSelect(selectedEmail = "") {
-    if (!els.otpAccountSelect) return;
-    const accs = (state.data && state.data.accounts) || [];
-    const frag = document.createDocumentFragment();
-    const defOpt = document.createElement("option");
-    defOpt.value = "";
-    defOpt.textContent = "-- Chọn nhanh từ danh sách tài khoản --";
-    frag.appendChild(defOpt);
-    accs.forEach((acc) => {
-      const opt = document.createElement("option");
-      opt.value = acc.address;
-      const tag = acc.provider === "mailtm" ? "mail.tm" : "Hotmail";
-      opt.textContent = `#${acc.line} ${displayEmail(acc.address)} [${tag}]`;
-      if (selectedEmail && acc.address.toLowerCase() === selectedEmail.toLowerCase()) {
-        opt.selected = true;
-      }
-      frag.appendChild(opt);
-    });
-    els.otpAccountSelect.replaceChildren(frag);
+  function extractOtpEmailHint(raw) {
+    const m = String(raw || "").match(/[^\s"'<>|,;]+@[^\s"'<>|,;]+\.[^\s"'<>|,;]+/);
+    return m ? m[0].toLowerCase() : "";
   }
 
-  function openOtpModal(prefillInput = "", autoRun = false) {
-    if (!els.otpModal) return;
-    populateOtpAccountSelect(prefillInput);
-    if (prefillInput && els.otpInput) {
-      els.otpInput.value = prefillInput;
+  function renderOtpSelectedChips(emails = state.otpModalEmails, activeEmail = state.otpActiveEmail) {
+    if (!els.otpSelectedChips) return;
+    const list = Array.isArray(emails) ? emails.filter(Boolean) : [];
+    if (!list.length) {
+      els.otpSelectedChips.hidden = true;
+      els.otpSelectedChips.replaceChildren();
+      return;
     }
+    const activeLow = String(activeEmail || "").toLowerCase();
+    const frag = document.createDocumentFragment();
+    list.forEach((em) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = em.toLowerCase() === activeLow ? "otp-chip is-active" : "otp-chip";
+      btn.textContent = displayEmail(em);
+      btn.title = `Đọc OTP cho ${em}`;
+      btn.addEventListener("click", () => {
+        state.otpActiveEmail = em;
+        if (els.otpInput) els.otpInput.value = em;
+        renderOtpSelectedChips(list, em);
+        updateOtpDetectPreview();
+        readOtpNow();
+      });
+      frag.appendChild(btn);
+    });
+    els.otpSelectedChips.replaceChildren(frag);
+    els.otpSelectedChips.hidden = false;
+  }
+
+  function getFilteredOtpAccounts(query = "") {
+    const accs = (state.data && state.data.accounts) || [];
+    const q = String(query || "").trim().toLowerCase();
+    const checkedSet = state.selectedEmails;
+    let list = accs;
+    if (q) {
+      list = accs.filter((a) => {
+        const lineStr = `#${a.line}`;
+        return (
+          a.address.toLowerCase().includes(q) ||
+          lineStr.includes(q) ||
+          String(a.line) === q ||
+          (a.own_ref || "").toLowerCase().includes(q) ||
+          (a.user_note || "").toLowerCase().includes(q)
+        );
+      });
+    } else if (checkedSet.size > 0) {
+      list = [...accs].sort((a, b) => {
+        const ca = checkedSet.has(a.address) ? 0 : 1;
+        const cb = checkedSet.has(b.address) ? 0 : 1;
+        return ca - cb || a.line - b.line;
+      });
+    }
+    return list;
+  }
+
+  function hideOtpSuggestions() {
+    if (els.otpAccountSuggestions) els.otpAccountSuggestions.hidden = true;
+  }
+
+  function selectOtpAccount(acc) {
+    if (!acc) return;
+    state.otpActiveEmail = acc.address;
+    if (els.otpInput) els.otpInput.value = acc.address;
+    if (els.otpAccountSearch) els.otpAccountSearch.value = "";
+    hideOtpSuggestions();
+    renderOtpSelectedChips(state.otpModalEmails, state.otpActiveEmail);
+    updateOtpDetectPreview();
+    readOtpNow();
+  }
+
+  function renderOtpSuggestions(query = "", forceShow = false) {
+    if (!els.otpAccountSuggestions) return;
+    if (!forceShow) {
+      hideOtpSuggestions();
+      return;
+    }
+    const matches = getFilteredOtpAccounts(query);
+    const total = matches.length;
+    const shown = matches.slice(0, 40);
+    const frag = document.createDocumentFragment();
+    if (!shown.length) {
+      const empty = document.createElement("div");
+      empty.className = "otp-suggestion-empty";
+      empty.textContent = "Không tìm thấy tài khoản khớp từ khóa.";
+      frag.appendChild(empty);
+    } else {
+      shown.forEach((acc) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "otp-suggestion-item";
+        const main = document.createElement("span");
+        main.className = "otp-suggestion-main";
+        const tag = acc.provider === "mailtm" ? "mail.tm" : "Hotmail";
+        const checkedMark = state.selectedEmails.has(acc.address) ? "✓ " : "";
+        main.textContent = `${checkedMark}#${acc.line} ${displayEmail(acc.address)}`;
+        const meta = document.createElement("span");
+        meta.className = "otp-suggestion-meta";
+        meta.textContent = `${tag} • ${statusLabel(acc.status, acc.error_message, acc.user_note, acc)}`;
+        btn.appendChild(main);
+        btn.appendChild(meta);
+        btn.addEventListener("click", () => selectOtpAccount(acc));
+        frag.appendChild(btn);
+      });
+      if (total > shown.length) {
+        const more = document.createElement("div");
+        more.className = "otp-suggestion-empty";
+        more.textContent = `Còn ${total - shown.length} tài khoản khác — gõ thêm email hoặc #STT để lọc.`;
+        frag.appendChild(more);
+      }
+    }
+    els.otpAccountSuggestions.replaceChildren(frag);
+    els.otpAccountSuggestions.hidden = false;
+  }
+
+  function openOtpModal(prefillInput = "", autoRun = false, selectedList = null) {
+    if (!els.otpModal) return;
+    let nextInput = prefillInput;
+    let shouldRun = Boolean(autoRun);
+    if (Array.isArray(selectedList)) {
+      state.otpModalEmails = selectedList.filter(Boolean);
+    } else if (!nextInput && state.selectedEmails.size > 0) {
+      state.otpModalEmails = getOrderedCheckedEmails();
+      if (state.otpModalEmails.length > 0) {
+        nextInput = state.otpModalEmails[0];
+        shouldRun = true;
+      }
+    } else if (!nextInput) {
+      state.otpModalEmails = [];
+    } else {
+      state.otpModalEmails = state.selectedEmails.size > 0 ? getOrderedCheckedEmails() : [];
+    }
+
+    state.otpActiveEmail = extractOtpEmailHint(nextInput) || "";
+    if (els.otpInput && (nextInput || Array.isArray(selectedList))) {
+      els.otpInput.value = nextInput || "";
+    }
+    if (els.otpAccountSearch) els.otpAccountSearch.value = "";
+    hideOtpSuggestions();
+    renderOtpSelectedChips(state.otpModalEmails, state.otpActiveEmail);
+
     if (els.otpError) {
       els.otpError.hidden = true;
       els.otpError.textContent = "";
     }
-    if (!prefillInput && els.otpResultBox) {
+    if (!nextInput && els.otpResultBox) {
       els.otpResultBox.hidden = true;
     }
     updateOtpDetectPreview();
     els.otpModal.hidden = false;
-    if (autoRun && els.otpInput && els.otpInput.value.trim()) {
+    if (shouldRun && els.otpInput && els.otpInput.value.trim()) {
       readOtpNow();
+    } else if (els.otpAccountSearch) {
+      els.otpAccountSearch.focus();
     } else if (els.otpInput) {
       els.otpInput.focus();
     }
@@ -1900,6 +2061,11 @@
       }
       return;
     }
+    const hintEmail = extractOtpEmailHint(raw);
+    if (hintEmail) {
+      state.otpActiveEmail = hintEmail;
+      renderOtpSelectedChips(state.otpModalEmails, state.otpActiveEmail);
+    }
     if (els.otpError) els.otpError.hidden = true;
     const origText = els.otpReadBtn.textContent;
     els.otpReadBtn.disabled = true;
@@ -1986,7 +2152,24 @@
 
   function initEvents() {
     if (els.openOtpBtn) {
-      els.openOtpBtn.addEventListener("click", () => openOtpModal("", false));
+      els.openOtpBtn.addEventListener("click", () => {
+        const checked = getOrderedCheckedEmails();
+        if (checked.length > 0) {
+          openOtpModal(checked[0], true, checked);
+        } else {
+          openOtpModal("", false, []);
+        }
+      });
+    }
+    if (els.readOtpSelectedBtn) {
+      els.readOtpSelectedBtn.addEventListener("click", () => {
+        const checked = getOrderedCheckedEmails();
+        if (!checked.length) {
+          showToast("Hãy tích chọn ít nhất 1 tài khoản để đọc OTP.");
+          return;
+        }
+        openOtpModal(checked[0], true, checked);
+      });
     }
     if (els.openExportBtn) {
       els.openExportBtn.addEventListener("click", openExportFileModal);
@@ -2030,18 +2213,34 @@
     if (els.otpModal) {
       els.otpModal.addEventListener("click", (e) => {
         if (e.target === els.otpModal) closeOtpModal();
+        else if (els.otpPicker && !els.otpPicker.contains(e.target)) hideOtpSuggestions();
       });
     }
-    if (els.otpAccountSelect) {
-      els.otpAccountSelect.addEventListener("change", () => {
-        if (els.otpAccountSelect.value && els.otpInput) {
-          els.otpInput.value = els.otpAccountSelect.value;
-          updateOtpDetectPreview();
+    if (els.otpAccountSearch) {
+      els.otpAccountSearch.addEventListener("focus", () => {
+        renderOtpSuggestions(els.otpAccountSearch.value, true);
+      });
+      els.otpAccountSearch.addEventListener("input", () => {
+        renderOtpSuggestions(els.otpAccountSearch.value, true);
+      });
+      els.otpAccountSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const matches = getFilteredOtpAccounts(els.otpAccountSearch.value);
+          if (matches.length) selectOtpAccount(matches[0]);
+        } else if (e.key === "Escape") {
+          e.stopPropagation();
+          hideOtpSuggestions();
         }
       });
     }
     if (els.otpInput) {
-      els.otpInput.addEventListener("input", updateOtpDetectPreview);
+      els.otpInput.addEventListener("input", () => {
+        const hintEmail = extractOtpEmailHint(els.otpInput.value);
+        state.otpActiveEmail = hintEmail;
+        renderOtpSelectedChips(state.otpModalEmails, state.otpActiveEmail);
+        updateOtpDetectPreview();
+      });
       els.otpInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
@@ -2055,6 +2254,9 @@
         btn.classList.add("is-active");
         if (els.otpSenderFilter) {
           els.otpSenderFilter.value = btn.getAttribute("data-otp-sender") || "";
+        }
+        if (els.otpInput && els.otpInput.value.trim() && els.otpResultBox && !els.otpResultBox.hidden) {
+          readOtpNow();
         }
       });
     });

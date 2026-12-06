@@ -27,7 +27,9 @@ IMAP_SCOPE = "offline_access https://outlook.office.com/IMAP.AccessAsUser.All"
 GRAPH_MESSAGES_URL = "https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages"
 GRAPH_SCOPE = "offline_access https://graph.microsoft.com/Mail.Read"
 MAILTM_API_BASE = "https://api.mail.tm"
-EMAIL_RE = re.compile(r"[^@\s\x00-\x1f]+@[^@\s\x00-\x1f]+\.[^@\s\x00-\x1f]+")
+EMAIL_RE = re.compile(r"[^@\s\x00-\x1f\"'<>|,;]+@[^@\s\x00-\x1f\"'<>|,;]+\.[^@\s\x00-\x1f\"'<>|,;]+")
+_UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_INVISIBLE_RE = re.compile(r"[\ufeff\u200b\u200c\u200d\u2060]")
 
 MICROSOFT_MAIL_DOMAINS = {
     "outlook.com",
@@ -133,7 +135,7 @@ def _is_jwt(value: str) -> bool:
 
 def _is_ms_refresh_token(value: str) -> bool:
     val = (value or "").strip()
-    return val.startswith("M.") and len(val) >= 24
+    return val.startswith(("M.", "0.A", "1.A")) and len(val) >= 24
 
 
 def _html_to_text(html_str: str) -> str:
@@ -761,18 +763,48 @@ def has_password_reset_confirmation(account: Account, limit: int = 15) -> bool:
 
 
 def _split_flexible_fields(raw_line: str) -> list[str]:
-    clean = (raw_line or "").strip()
+    clean = _INVISIBLE_RE.sub("", str(raw_line or "")).strip()
+    if not clean:
+        return []
     if "|" in clean:
-        return [p.strip() for p in clean.split("|") if p.strip()]
-    if ";" in clean:
-        return [p.strip() for p in clean.split(";") if p.strip()]
-    if "\t" in clean:
-        return [p.strip() for p in clean.split("\t") if p.strip()]
-    if ":" in clean and " " not in clean:
-        left, right = clean.split(":", 1)
-        if EMAIL_RE.fullmatch(left.strip()):
-            return [left.strip(), right.strip()]
-    return [p.strip() for p in clean.split() if p.strip()]
+        raw_parts = [p.strip() for p in clean.split("|") if p.strip()]
+    elif ";" in clean:
+        raw_parts = [p.strip() for p in clean.split(";") if p.strip()]
+    elif "\t" in clean:
+        raw_parts = [p.strip() for p in clean.split("\t") if p.strip()]
+    elif "," in clean:
+        raw_parts = [p.strip() for p in clean.split(",") if p.strip()]
+    elif ":" in clean:
+        if clean.count(":") >= 2:
+            raw_parts = [p.strip() for p in clean.split(":") if p.strip()]
+        else:
+            left, right = clean.split(":", 1)
+            if EMAIL_RE.fullmatch(left.strip(" \"'<>")):
+                raw_parts = [left.strip(), right.strip()]
+            else:
+                raw_parts = [p.strip() for p in clean.split() if p.strip()]
+    else:
+        raw_parts = [p.strip() for p in clean.split() if p.strip()]
+
+    out: list[str] = []
+    for part in raw_parts:
+        p = part.strip(" \"'<>").rstrip(",")
+        if not p:
+            continue
+        if "/" in p:
+            left_s, right_s = p.rsplit("/", 1)
+            ls = left_s.strip(" \"'<>")
+            rs = right_s.strip(" \"'<>")
+            if (_is_valid_uuid(rs) and len(ls) >= 24) or (_is_valid_uuid(ls) and len(rs) >= 24):
+                out.extend([x for x in (ls, rs) if x])
+                continue
+        if ":" in p and _UUID_RE.search(p):
+            sub_colon = [sp.strip(" \"'<>") for sp in p.split(":") if sp.strip(" \"'<>")]
+            if len(sub_colon) >= 2:
+                out.extend(sub_colon)
+                continue
+        out.append(p)
+    return out
 
 
 def parse_mail_input_auto(
@@ -781,14 +813,26 @@ def parse_mail_input_auto(
     known_accounts: list[Account] | None = None,
 ) -> tuple[Account, str]:
     """Auto-detect mail format and provider from arbitrary user input."""
-    text = ""
-    for line in str(raw_input or "").splitlines():
-        s = line.strip()
-        if s and not s.startswith("#"):
-            text = s
-            break
-    if not text:
+    cleaned_input = _INVISIBLE_RE.sub("", str(raw_input or ""))
+    lines = [
+        ln.strip()
+        for ln in cleaned_input.splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    if not lines:
         raise MailError("Vui lòng nhập thông tin mail để đọc OTP.")
+
+    text = lines[0]
+    if len(lines) > 1 and EMAIL_RE.search(text) and not any(EMAIL_RE.search(nxt) for nxt in lines[1:]):
+        merged = text
+        for nxt in lines[1:]:
+            if merged.endswith(("|", ";", ":", ",", "/")) or nxt[0] in "|;:,/":
+                merged += nxt
+            elif _UUID_RE.match(nxt) or nxt.startswith(("M.", "0.A", "1.A")):
+                merged += "|" + nxt
+            else:
+                merged += nxt
+        text = merged
 
     parts = _split_flexible_fields(text)
     email_addr = ""
@@ -810,15 +854,37 @@ def parse_mail_input_auto(
             others.append(part)
 
     if not email_addr:
+        m_email = EMAIL_RE.search(text)
+        if m_email:
+            email_addr = m_email.group(0).strip(" \"'<>|,;")
+    if not client_id:
+        m_uuid = _UUID_RE.search(text)
+        if m_uuid:
+            client_id = str(UUID(m_uuid.group(0)))
+
+    if not email_addr:
         raise MailError(
             "Không nhận diện được địa chỉ email. Hãy nhập email hoặc email|mk hoặc email|mk|refresh_token|client_id."
         )
 
     if client_id and not refresh_token:
-        long_candidates = [p for p in others if len(p) >= 40]
-        if long_candidates:
-            refresh_token = long_candidates[0]
-            others.remove(refresh_token)
+        for p in list(others):
+            sub_tokens = [t.strip(" \"'<>|,;") for t in re.split(r"[\s,;]+", p) if t.strip(" \"'<>|,;")]
+            for tok in [p] + sub_tokens:
+                if not tok or tok == email_addr or tok == client_id:
+                    continue
+                if _is_ms_refresh_token(tok):
+                    refresh_token = tok
+                    if p in others:
+                        others.remove(p)
+                    break
+            if refresh_token:
+                break
+        if not refresh_token:
+            long_candidates = [p for p in others if len(p) >= 40 and p != email_addr and p != client_id]
+            if long_candidates:
+                refresh_token = long_candidates[0]
+                others.remove(refresh_token)
 
     known_map = {a.address.casefold(): a for a in (known_accounts or [])}
     stored = known_map.get(email_addr.casefold())

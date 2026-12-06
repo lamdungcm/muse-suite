@@ -270,6 +270,7 @@
           <div class="selection-actions">
             <button type="button" class="btn-outline btn-open-acc btn-sm" id="open-selected-accounts-btn">Mở nick đã chọn</button>
             <button type="button" class="btn-outline btn-check-video btn-sm" id="check-video-selected-btn">Check tạo video</button>
+            <button type="button" class="btn-outline btn-otp-trigger btn-sm" id="read-otp-selected-btn">Đọc OTP</button>
             <button type="button" class="btn-outline btn-sm" id="copy-selected-email-btn">Copy Mail</button>
             <button type="button" class="btn-outline btn-continue-sub btn-sm" id="copy-selected-full-btn">Copy Full</button>
             <div class="status-assign-group">
@@ -447,13 +448,15 @@
         </button>
       </header>
       <div class="modal-body">
+        <div class="otp-selected-chips" id="otp-selected-chips" hidden></div>
         <div class="otp-controls-top">
-          <select id="otp-account-select" class="text-input" aria-label="Chọn nhanh từ danh sách">
-            <option value="">-- Chọn nhanh từ danh sách tài khoản --</option>
-          </select>
+          <div class="otp-picker" id="otp-picker">
+            <input type="search" id="otp-account-search" class="text-input" placeholder="Tìm nhanh nick trong danh sách (gõ email, #STT, mã mời)..." autocomplete="off" />
+            <div class="otp-suggestions" id="otp-account-suggestions" hidden></div>
+          </div>
           <span class="info-pill mono" id="otp-detect-preview">Tự nhận diện định dạng</span>
         </div>
-        <textarea id="otp-input" class="modal-textarea mono" rows="2" placeholder="Dán email|mk|refresh_token|client_id hoặc email|mk (mail.tm) hoặc chỉ email..."></textarea>
+        <textarea id="otp-input" class="modal-textarea mono" rows="2" placeholder="Dán email|mk|refresh_token|client_id hoặc email:mk:rt:cid hoặc email|mk (mail.tm) hoặc chỉ email..."></textarea>
         <div class="otp-filter-row">
           <input type="text" id="otp-sender-filter" class="text-input" placeholder="Lọc người gửi (VD: meta, facebook) — bỏ trống để đọc tất cả" />
           <div class="otp-sender-pills">
