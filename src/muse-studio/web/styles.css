@@ -687,6 +687,17 @@ button { cursor: pointer; }
   background: var(--border-strong);
   margin: 0 2px;
 }
+.filter-pill.is-over48 {
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.08);
+}
+.filter-pill.is-over48:hover { background: rgba(245, 158, 11, 0.16); }
+.filter-pill.is-over48.is-active {
+  background: rgba(217, 119, 6, 0.2);
+  border-color: #d97706;
+  color: #92400e;
+}
 .btn-run-filtered {
   height: 28px;
   padding: 0 11px;
@@ -808,11 +819,42 @@ button { cursor: pointer; }
 
 .acc-sub {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-top: 3px;
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+.acc-time-chip {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.badge-over48 {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: #b45309;
+  white-space: nowrap;
+}
+
+.badge-over48.is-expired-warn {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .status-chip {
@@ -1018,6 +1060,14 @@ button { cursor: pointer; }
 }
 .ref-code-btn:hover { background: rgba(0, 102, 255, 0.18); }
 .ref-email { font-size: 12.5px; color: var(--text-secondary); word-break: break-all; }
+.ref-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
 
 /* Logs & Results */
 .split-panel {

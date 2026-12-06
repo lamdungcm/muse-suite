@@ -6,6 +6,7 @@ import argparse
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import csv
+from datetime import datetime
 import inspect
 import io
 import json
@@ -208,6 +209,7 @@ ALLOWED_RUN_STATUS_FILTERS = {
     "sub_redeem_ref",
     "sub_change_pw",
     "done",
+    "over_48h",
     "verify",
     "dead",
 }
@@ -219,9 +221,52 @@ RUN_STATUS_LABELS = {
     "sub_redeem_ref": "Nhập ref",
     "sub_change_pw": "Đổi MK",
     "done": "Hoàn thành",
+    "over_48h": "Quá 48h",
     "verify": "Xác minh",
     "dead": "Acc chết",
 }
+
+
+def _parse_local_ts(value: str):
+    txt = (value or "").strip()
+    if not txt:
+        return None
+    try:
+        return datetime.strptime(txt, "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def _compute_time_meta(st: dict, now_dt: Optional[datetime] = None) -> dict:
+    """Compute display timestamp, elapsed hours, and >48h flag from creation/completion timestamps."""
+    now_dt = now_dt or datetime.now()
+    created_at = (st.get("created_at") or "").strip()
+    completed_at = (st.get("completed_at") or "").strip()
+    status = (st.get("status") or "").strip().lower()
+    display_time = completed_at if (status == "done" and completed_at) else (created_at or (st.get("updated_at") or "").strip())
+
+    anchor_str = ""
+    if status == "done":
+        anchor_str = completed_at or created_at
+    elif created_at:
+        anchor_str = created_at
+    elif st.get("account_created"):
+        anchor_str = (st.get("updated_at") or "").strip()
+
+    anchor_dt = _parse_local_ts(anchor_str)
+    age_hours = None
+    over_48h = False
+    if anchor_dt is not None:
+        diff_hours = max(0.0, (now_dt - anchor_dt).total_seconds() / 3600.0)
+        age_hours = round(diff_hours, 1)
+        over_48h = diff_hours > 48.0
+    return {
+        "created_at": created_at,
+        "completed_at": completed_at,
+        "display_time": display_time,
+        "age_hours": age_hours,
+        "over_48h": over_48h,
+    }
 
 
 def _is_deferred_password_err(err_msg: str) -> bool:
@@ -244,6 +289,8 @@ def _compute_sub_stage(st: dict) -> str:
 
 
 def _matches_status_filter(st: dict, filter_key: str) -> bool:
+    if filter_key == "over_48h":
+        return bool(_compute_time_meta(st).get("over_48h"))
     if filter_key in SUB_STAGE_KEYS:
         return _compute_sub_stage(st) == filter_key
     return (st.get("status") or "pending").strip().lower() == filter_key
@@ -479,7 +526,16 @@ class AutomationController:
                 ekey = row["email"].casefold()
                 latest_by_email[ekey] = row
                 prog = progress_by_email.setdefault(
-                    ekey, {"my_ref": "", "redeemed": "", "passed_ref": False, "created": False, "tz": ""}
+                    ekey,
+                    {
+                        "my_ref": "",
+                        "redeemed": "",
+                        "passed_ref": False,
+                        "created": False,
+                        "tz": "",
+                        "created_at": "",
+                        "completed_at": "",
+                    },
                 )
                 if row["my_ref"]:
                     prog["my_ref"] = row["my_ref"]
@@ -491,6 +547,10 @@ class AutomationController:
                     prog["passed_ref"] = True
                 if row.get("created") or row["status"] in {"done", "created"} or row["my_ref"] or row["step"] in muse_tool.POST_CREATE_STEPS:
                     prog["created"] = True
+                    if not prog["created_at"] and row.get("time"):
+                        prog["created_at"] = row["time"]
+                if row["status"] == "done" and row.get("time"):
+                    prog["completed_at"] = row["time"]
 
             new_states = {}
             for acc in self.accounts:
@@ -740,6 +800,9 @@ class AutomationController:
                 new_states[key]["user_note"] = note_entry.get("note", "")
                 new_states[key]["note_color"] = note_entry.get("color", "")
                 new_states[key]["created_tz"] = hist.get("tz") or prog.get("tz", "") if hist else prog.get("tz", "")
+                new_states[key]["created_at"] = prog.get("created_at", "")
+                new_states[key]["completed_at"] = prog.get("completed_at", "")
+                new_states[key].update(_compute_time_meta(new_states[key]))
 
             self.account_states = new_states
             self.instances = self._read_instances_safe()
@@ -797,6 +860,8 @@ class AutomationController:
                 st["created_tz"] = fields["vpn_timezone"]
 
             if not was_created and fields.get("account_created"):
+                if not st.get("created_at"):
+                    st["created_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
                 self._log("success", f"[{email}] MỐC: Tạo tài khoản Muse thành công!")
                 self._persist_tempmail_if_needed(email)
 
@@ -826,6 +891,7 @@ class AutomationController:
             if st.get("user_note") or st.get("note_color")
         }
         managed_emails = set(self.account_states.keys())
+        now_dt = datetime.now()
         out = []
         for entry in self.ref_entries:
             vstatus, ok = muse_tool.classify_ref_video_eligibility(
@@ -834,16 +900,30 @@ class AutomationController:
                 managed_emails,
             )
             rem = int(entry.get("remaining", 0))
+            owner_st = self.account_states.get((entry.get("email") or "").casefold())
+            tmeta = _compute_time_meta(owner_st, now_dt=now_dt) if owner_st else {
+                "created_at": "",
+                "completed_at": "",
+                "display_time": "",
+                "age_hours": None,
+                "over_48h": False,
+            }
             out.append({
                 **entry,
                 "video_status": vstatus,
                 "eligible": bool(rem > 0 and ok),
+                "created_at": tmeta["created_at"],
+                "completed_at": tmeta["completed_at"],
+                "display_time": tmeta["display_time"],
+                "age_hours": tmeta["age_hours"],
+                "over_48h": tmeta["over_48h"],
             })
         return out
 
     def snapshot(self):
         with self._lock:
             ordered_accounts = sorted(self.account_states.values(), key=lambda x: x["line"])
+            now_dt = datetime.now()
             counts = {
                 "total": len(ordered_accounts),
                 "running": 0,
@@ -853,16 +933,24 @@ class AutomationController:
                 "dead": 0,
                 "fail": 0,
                 "pending": 0,
+                "over_48h": 0,
+                "done_over_48h": 0,
             }
             sub_counts = {k: 0 for k in SUB_STAGE_KEYS}
             for item in ordered_accounts:
                 sub = _compute_sub_stage(item)
                 item["sub_stage"] = sub
+                tmeta = _compute_time_meta(item, now_dt=now_dt)
+                item.update(tmeta)
                 s = item["status"]
                 if s in counts:
                     counts[s] += 1
                 if sub in sub_counts:
                     sub_counts[sub] += 1
+                if tmeta["over_48h"]:
+                    counts["over_48h"] += 1
+                    if s == "done":
+                        counts["done_over_48h"] += 1
             mail_counts = {
                 "hotmail": sum(1 for item in ordered_accounts if item.get("provider", "hotmail") == "hotmail"),
                 "tempmail": sum(1 for item in ordered_accounts if item.get("provider") == "mailtm"),
@@ -1009,6 +1097,8 @@ class AutomationController:
             oauth_str = ""
             if include_oauth and acc.provider == "hotmail" and acc.refresh_token and acc.client_id:
                 oauth_str = f"{acc.refresh_token}|{acc.client_id}"
+            tmeta = _compute_time_meta(st)
+            over_str = "Quá 48h" if tmeta["over_48h"] else ("Trong 48h" if tmeta["age_hours"] is not None else "")
             err_str = ""
             if st.get("error_step") or st.get("error_message"):
                 err_str = f"{st.get('error_step', '')}: {st.get('error_message', '')}".strip(": ")
@@ -1022,6 +1112,9 @@ class AutomationController:
                 st.get("own_ref") or "",
                 st.get("redeemed_code") or "",
                 st.get("created_tz") or "",
+                tmeta["created_at"],
+                tmeta["completed_at"],
+                over_str,
                 st.get("user_note") or st.get("note") or "",
                 err_str,
                 oauth_str,
@@ -1041,6 +1134,9 @@ class AutomationController:
             "Mã mời",
             "Đã nhập Ref",
             "Múi giờ",
+            "Tạo lúc",
+            "Hoàn thành lúc",
+            "Quá 48h",
             "Ghi chú",
             "Lỗi",
         ]
@@ -1450,6 +1546,14 @@ class AutomationController:
             if err is None:
                 self._persist_tempmail_if_needed(acc.address)
                 ManualStatusStore(status_store_path_for(self.result_file)).clear([acc.address])
+                now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+                with self._lock:
+                    st = self.account_states.get(acc.address.casefold())
+                    if st is not None:
+                        if not st.get("created_at"):
+                            st["created_at"] = now_str
+                        st["completed_at"] = now_str
+                        st["updated_at"] = now_str
                 self._log(
                     "success",
                     f"HOÀN TẤT {acc.address} ({inst}) | ref={own_ref or '-'} | redeemed={redeemed or '-'}",

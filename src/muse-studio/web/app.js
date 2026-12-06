@@ -14,6 +14,7 @@
     "sub_redeem_ref",
     "sub_change_pw",
     "done",
+    "over_48h",
     "verify",
     "dead",
   ]);
@@ -279,6 +280,20 @@
     return el;
   }
 
+  function formatShortDateTime(ts) {
+    const txt = String(ts || "").trim();
+    if (!txt) return "";
+    const m = txt.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})(?::\d{2})?/);
+    if (m) return `${m[3]}/${m[2]} ${m[4]}`;
+    return txt;
+  }
+
+  function formatAgeLabel(ageHours) {
+    if (ageHours === null || ageHours === undefined || Number.isNaN(Number(ageHours))) return "";
+    const h = Number(ageHours);
+    return h >= 10 ? `${Math.round(h)}h` : `${h.toFixed(1)}h`;
+  }
+
   function syncMailModeUI() {
     const mode = els.cfgMailMode ? els.cfgMailMode.value : "hotmail";
     const isTempmail = mode === "tempmail";
@@ -303,7 +318,10 @@
     els.kpiDone.textContent = String(c.done || 0);
 
     const eligibleRefs = (d.refs || []).filter((r) => (r.eligible !== undefined ? r.eligible : r.remaining > 0)).length;
-    els.kpiRefSub.textContent = `${eligibleRefs} mã còn lượt`;
+    const doneOver48 = c.done_over_48h || 0;
+    els.kpiRefSub.textContent = doneOver48 > 0
+      ? `${eligibleRefs} mã còn lượt • ${doneOver48} DONE >48h`
+      : `${eligibleRefs} mã còn lượt`;
     els.kpiFail.textContent = String(c.fail || 0);
     if (els.kpiFailSub) {
       const verifyCount = c.verify || 0;
@@ -350,6 +368,7 @@
         sub_change_pw: subC.sub_change_pw || 0,
         running: c.running || 0,
         done: c.done || 0,
+        over_48h: c.over_48h || 0,
         verify: c.verify || 0,
         dead: c.dead || 0,
       };
@@ -523,6 +542,9 @@
     if (key === "batch") {
       return state.trackedBatchEmails.has(acc.address.toLowerCase());
     }
+    if (key === "over_48h") {
+      return Boolean(acc.over_48h);
+    }
     if (SUB_STAGE_KEYS.has(key)) {
       return getSubStage(acc) === key;
     }
@@ -551,7 +573,9 @@
         (acc.step_label || "").toLowerCase().includes(q) ||
         (acc.instance || "").toLowerCase().includes(q) ||
         (acc.user_note || "").toLowerCase().includes(q) ||
-        (acc.created_tz || "").toLowerCase().includes(q)
+        (acc.created_tz || "").toLowerCase().includes(q) ||
+        (acc.display_time || "").toLowerCase().includes(q) ||
+        (acc.over_48h && q.includes("48h"))
       );
     });
   }
@@ -628,6 +652,29 @@
         inst.className = "mono";
         inst.textContent = acc.instance;
         sub.appendChild(inst);
+      }
+      if (acc.display_time) {
+        const tm = document.createElement("span");
+        tm.className = "acc-time-chip";
+        const shortTm = formatShortDateTime(acc.display_time);
+        const ageTxt = formatAgeLabel(acc.age_hours);
+        tm.textContent = ageTxt ? `${shortTm} (${ageTxt})` : shortTm;
+        const tipParts = [];
+        if (acc.created_at) tipParts.push(`Tạo: ${acc.created_at}`);
+        if (acc.completed_at) tipParts.push(`Xong: ${acc.completed_at}`);
+        if (!tipParts.length) tipParts.push(`Cập nhật: ${acc.display_time}`);
+        tm.title = tipParts.join(" • ");
+        sub.appendChild(tm);
+      }
+      if (acc.over_48h) {
+        const o48 = document.createElement("span");
+        const warnExpired = acc.status !== "done";
+        o48.className = warnExpired ? "badge-over48 is-expired-warn" : "badge-over48";
+        o48.textContent = "Quá 48h";
+        o48.title = warnExpired
+          ? "Nick đã tạo quá 48h — có thể đã hết hạn nhập mã ref trong Settings (Muse giới hạn 48h từ lúc tạo nick)."
+          : "Hoàn thành quá 48h (mã mời của nick vẫn còn dùng được; chỉ nick mới nhập ref mới giới hạn 48h).";
+        sub.appendChild(o48);
       }
       if (acc.status === "running") {
         const liveStep = document.createElement("span");
@@ -816,6 +863,32 @@
       email.className = "ref-email";
       email.textContent = displayEmail(item.email);
 
+      let metaRow = null;
+      if (item.display_time || item.over_48h) {
+        metaRow = document.createElement("div");
+        metaRow.className = "ref-meta";
+        if (item.display_time) {
+          const tm = document.createElement("span");
+          tm.className = "acc-time-chip";
+          const ageTxt = formatAgeLabel(item.age_hours);
+          tm.textContent = ageTxt
+            ? `${formatShortDateTime(item.display_time)} (${ageTxt})`
+            : formatShortDateTime(item.display_time);
+          const tip = [];
+          if (item.created_at) tip.push(`Tạo: ${item.created_at}`);
+          if (item.completed_at) tip.push(`Xong: ${item.completed_at}`);
+          if (tip.length) tm.title = tip.join(" • ");
+          metaRow.appendChild(tm);
+        }
+        if (item.over_48h) {
+          const o48 = document.createElement("span");
+          o48.className = "badge-over48";
+          o48.textContent = "Quá 48h";
+          o48.title = "Nick chủ mã tạo/xong quá 48h (mã mời vẫn nhập cho nick mới bình thường, chỉ nick mới tạo >48h mới hết hạn nhập ref).";
+          metaRow.appendChild(o48);
+        }
+      }
+
       const progWrap = document.createElement("div");
       progWrap.className = "step-wrap";
       const progTop = document.createElement("div");
@@ -840,6 +913,7 @@
 
       card.appendChild(top);
       card.appendChild(email);
+      if (metaRow) card.appendChild(metaRow);
       card.appendChild(progWrap);
       frag.appendChild(card);
     });
@@ -1055,6 +1129,14 @@
       ["OTP Reset MK", acc.reset_otp || "—"],
       ["Tên / Ngày sinh", [acc.full_name, acc.dob].filter(Boolean).join(" • ") || "—"],
       ["Múi giờ lúc tạo", acc.created_tz || "—"],
+      ["Tạo lúc", acc.created_at || "—"],
+      ["Hoàn thành lúc", acc.completed_at || "—"],
+      [
+        "Mốc 48 giờ",
+        acc.age_hours !== null && acc.age_hours !== undefined
+          ? `${acc.over_48h ? "Quá 48h" : "Trong 48h"} (${formatAgeLabel(acc.age_hours)})`
+          : "—",
+      ],
       ["Ghi chú", acc.user_note || "—"],
     ];
     fields.forEach(([k, v]) => {
