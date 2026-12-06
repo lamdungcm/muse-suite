@@ -2678,6 +2678,7 @@ class Android:
                     raise RuntimeError(f"Không xác nhận được gói {pkg} sau khi cài.")
             else:
                 self._trace_action("app_already_installed", pkg=pkg)
+        self.suppress_muse_notifications()
 
     # ---------- Urban VPN ----------
     def urban_uid(self) -> str | None:
@@ -3807,6 +3808,56 @@ class Android:
             raise RuntimeError("Đã bấm Continue nhưng chưa vào được màn hình chat chính của Muse.")
 
     # ---------- Invite & Redeem ----------
+    def suppress_muse_notifications(self):
+        """Best-effort disable Android heads-up notification popups and Muse notification alerts."""
+        self.shell("settings", "put", "global", "heads_up_notifications_enabled", "0", check=False)
+        self.shell("cmd", "appops", "set", MUSE_PKG, "POST_NOTIFICATION", "ignore", check=False)
+
+    def _dismiss_heads_up_if_present(self, nodes: list[dict]) -> bool:
+        """Detect a heads-up notification banner covering the top bar and swipe it away."""
+        has_banner = False
+        for n in nodes:
+            if n.get("package") != "com.android.systemui":
+                continue
+            box = parse_bounds(n.get("bounds", ""))
+            if box is None:
+                continue
+            _, y1, _, y2 = box
+            if y1 >= 350:
+                continue
+            rid = (n.get("resource-id") or "").casefold()
+            txt = _normalize_ui_text((n.get("text") or "") + " " + (n.get("content-desc") or ""))
+            if (
+                "expand_button" in rid
+                or "status_bar_latest_event_content" in rid
+                or "reply" in txt
+                or "notification" in txt
+                or (y2 - y1 > 80)
+            ):
+                has_banner = True
+                break
+        if not has_banner:
+            return False
+        try:
+            w, _ = self.screen_size()
+        except Exception:
+            w = 540
+        cx = max(120, w // 2)
+        self.swipe(cx, 160, cx, 10, 180)
+        self._trace_action("dismiss_heads_up_notification", x=cx)
+        time.sleep(0.6)
+        return True
+
+    def _ensure_muse_foreground(self, nodes: list[dict] | None = None) -> list[dict]:
+        """Ensure Muse is in the foreground (not UrbanVPN/launcher) and return current UI nodes."""
+        cur = nodes if nodes is not None else self.nodes()
+        if any(n.get("package") for n in cur) and not muse_nodes_only(cur):
+            self._trace_action("relaunch_muse_foreground")
+            self.shell("am", "start", "-n", f"{MUSE_PKG}/.main.AuraMainActivity", check=False)
+            time.sleep(2.0)
+            return self.nodes()
+        return cur
+
     @staticmethod
     def _find_invite_button(nodes: list[dict]):
         return (
@@ -3831,41 +3882,79 @@ class Android:
                     return compact
             return ""
 
-        nodes = self.nodes()
-        own_code = find_code(nodes)
-        if not own_code:
-            invite_btn = self._find_invite_button(nodes)
-            if not invite_btn:
-                # Could be inside Redeem modal or Settings when resuming -> press back/dismiss once
+        self.suppress_muse_notifications()
+        find_deadline = time.monotonic() + 20.0
+        tried_back = False
+        own_code = ""
+        invite_btn = None
+        m_nodes: list[dict] = []
+
+        while time.monotonic() < find_deadline:
+            nodes = self.nodes()
+            if self._dismiss_heads_up_if_present(nodes):
+                continue
+            has_pkg = any(n.get("package") for n in nodes)
+            if has_pkg and not muse_nodes_only(nodes):
+                self._trace_action("relaunch_muse_foreground")
+                self.shell("am", "start", "-n", f"{MUSE_PKG}/.main.AuraMainActivity", check=False)
+                time.sleep(2.0)
+                continue
+            m_nodes = muse_nodes_only(nodes) if has_pkg else nodes
+            if self.dismiss_muse_promo_sheet(m_nodes):
+                time.sleep(0.6)
+                continue
+            own_code = find_code(m_nodes)
+            if own_code:
+                break
+            invite_btn = self._find_invite_button(m_nodes)
+            if invite_btn:
+                break
+            on_main_chat = (
+                classify_muse_screen(m_nodes) == "main_chat"
+                or any(n.get("resource-id") == "hatch-message-input" for n in m_nodes)
+            )
+            if not on_main_chat and not tried_back:
                 dismiss = next(
-                    (n for n in nodes if (n.get("content-desc") or "").strip().casefold() in {"dismiss", "back"}),
+                    (n for n in m_nodes if (n.get("content-desc") or "").strip().casefold() in {"dismiss", "back"}),
                     None,
                 )
                 if dismiss:
                     self.tap(dismiss)
                 else:
                     self.back()
-                time.sleep(1.5)
-                nodes = self.nodes()
-                own_code = find_code(nodes)
-                if not own_code:
-                    invite_btn = self._find_invite_button(nodes)
-            if not own_code:
-                if not invite_btn:
-                    raise RuntimeError("Không thấy nút hộp quà Invite trên màn hình chính Muse.")
-                self.tap(invite_btn)
+                tried_back = True
+                time.sleep(1.2)
+            else:
+                time.sleep(1.2)
 
-                deadline = time.monotonic() + 25
-                while time.monotonic() < deadline:
-                    time.sleep(2)
+        if not own_code:
+            if not invite_btn:
+                raise RuntimeError("Không thấy nút hộp quà Invite trên màn hình chính Muse.")
+            tap_time = time.monotonic()
+            retried_invite = False
+            self.tap(invite_btn)
+
+            deadline = tap_time + 25.0
+            while time.monotonic() < deadline:
+                time.sleep(2)
+                nodes = self.nodes()
+                if self._dismiss_heads_up_if_present(nodes):
                     nodes = self.nodes()
-                    own_code = find_code(nodes)
-                    if own_code:
-                        break
+                m_nodes = muse_nodes_only(nodes) if any(n.get("package") for n in nodes) else nodes
+                own_code = find_code(m_nodes)
+                if own_code:
+                    break
+                if not retried_invite and (time.monotonic() - tap_time) >= 6.0:
+                    still_invite = self._find_invite_button(m_nodes)
+                    if still_invite is not None:
+                        self._trace_action("retry_invite_tap")
+                        self.tap(still_invite)
+                        retried_invite = True
+
         if not own_code:
             raise RuntimeError("Không đọc được mã mời từ màn hình Invite friends.")
 
-        copy_btn = next((n for n in nodes if (n.get("content-desc") or "").strip().casefold() == "copy"), None)
+        copy_btn = next((n for n in m_nodes if (n.get("content-desc") or "").strip().casefold() == "copy"), None)
         if copy_btn:
             self.tap(copy_btn)
             time.sleep(0.5)
@@ -3873,26 +3962,52 @@ class Android:
         return own_code
 
     def redeem_referral_code(self, code: str, *, clear_existing: bool = False) -> bool:
-        nodes = self.nodes()
-        joined0 = muse_screen_text(muse_nodes_only(nodes))
+        def find_redeem_edit(ns: list[dict]):
+            return next(
+                (
+                    n for n in ns
+                    if "EditText" in n.get("class", "") and n.get("resource-id") != "hatch-message-input"
+                ),
+                None,
+            )
+
+        def find_redeem_open(ns: list[dict]):
+            return next(
+                (n for n in ns if "redeem referral code" in (n.get("content-desc") or "").casefold()),
+                None,
+            ) or next((n for n in ns if (n.get("text") or "").strip().casefold() == "redeem"), None)
+
+        self.suppress_muse_notifications()
+        nodes = self._ensure_muse_foreground()
+        if self._dismiss_heads_up_if_present(nodes):
+            nodes = self._ensure_muse_foreground(self.nodes())
+        m_nodes = muse_nodes_only(nodes) if any(n.get("package") for n in nodes) else nodes
+        joined0 = muse_screen_text(m_nodes)
+
         # If STEP_08 was skipped (still on main_chat), open Invite friends first
-        if "invite friends" not in joined0 and "your invite code" not in joined0 and not any(
-            "EditText" in n.get("class", "") and n.get("resource-id") != "hatch-message-input" for n in nodes
-        ):
-            invite_btn = self._find_invite_button(nodes)
+        if "invite friends" not in joined0 and "your invite code" not in joined0 and find_redeem_edit(m_nodes) is None:
+            invite_btn = self._find_invite_button(m_nodes)
             if invite_btn:
                 self.tap(invite_btn)
-                time.sleep(2.5)
-                nodes = self.nodes()
-                joined0 = muse_screen_text(muse_nodes_only(nodes))
+                invite_deadline = time.monotonic() + 8.0
+                while time.monotonic() < invite_deadline:
+                    time.sleep(1.5)
+                    nodes = self._ensure_muse_foreground()
+                    if self._dismiss_heads_up_if_present(nodes):
+                        nodes = self.nodes()
+                    m_nodes = muse_nodes_only(nodes) if any(n.get("package") for n in nodes) else nodes
+                    joined0 = muse_screen_text(m_nodes)
+                    if (
+                        "invite friends" in joined0
+                        or "your invite code" in joined0
+                        or find_redeem_open(m_nodes) is not None
+                        or find_redeem_edit(m_nodes) is not None
+                    ):
+                        break
 
-        redeem_open = next(
-            (n for n in nodes if "redeem referral code" in (n.get("content-desc") or "").casefold()),
-            None,
-        ) or next((n for n in nodes if (n.get("text") or "").strip().casefold() == "redeem"), None)
-        if not redeem_open and not any(
-            "EditText" in n.get("class", "") and n.get("resource-id") != "hatch-message-input" for n in nodes
-        ):
+        redeem_open = find_redeem_open(m_nodes)
+        edit = find_redeem_edit(m_nodes)
+        if not redeem_open and edit is None:
             if (
                 "invite friends" in joined0
                 or "your invite code" in joined0
@@ -3901,23 +4016,37 @@ class Android:
             ):
                 return False
             raise RuntimeError("Không tìm thấy nút Redeem trên màn hình Invite.")
-        if redeem_open:
-            self.tap(redeem_open)
-            time.sleep(2)
 
-        nodes = self.nodes()
-        edit = next(
-            (
-                n for n in nodes
-                if "EditText" in n.get("class", "") and n.get("resource-id") != "hatch-message-input"
-            ),
-            None,
-        )
-        if not edit:
-            joined_after = muse_screen_text(muse_nodes_only(nodes) or nodes)
+        if redeem_open and edit is None:
+            tap_start = time.monotonic()
+            retried_open = False
+            self.tap(redeem_open)
+            open_deadline = tap_start + 15.0
+            while time.monotonic() < open_deadline:
+                time.sleep(1.5)
+                nodes = self._ensure_muse_foreground()
+                if self._dismiss_heads_up_if_present(nodes):
+                    nodes = self.nodes()
+                m_nodes = muse_nodes_only(nodes) if any(n.get("package") for n in nodes) else nodes
+                edit = find_redeem_edit(m_nodes)
+                if edit is not None:
+                    break
+                joined_wait = muse_screen_text(m_nodes)
+                if is_redeem_success_screen(joined_wait) or "already redeemed" in joined_wait:
+                    return False
+                if not retried_open and (time.monotonic() - tap_start) >= 4.0:
+                    still_open = find_redeem_open(m_nodes)
+                    if still_open is not None:
+                        self._trace_action("retry_redeem_open_tap")
+                        self.tap(still_open)
+                        retried_open = True
+
+        if edit is None:
+            joined_after = muse_screen_text(m_nodes)
             if is_redeem_success_screen(joined_after) or "already redeemed" in joined_after:
                 return False
             raise RuntimeError("Không thấy ô nhập mã giới thiệu.")
+
         self.tap(edit)
         time.sleep(0.4)
         if clear_existing:
@@ -3925,7 +4054,7 @@ class Android:
             self.shell("input", "keyevent", *(["KEYCODE_DEL"] * 8), check=False)
             time.sleep(0.4)
         self.input_text(code)
-        time.sleep(2.5)
+        time.sleep(2.0)
 
         # If not auto-submitted, tap safe Redeem button
         self.tap_safe_muse_button(
@@ -3933,11 +4062,15 @@ class Android:
             required_screen_terms=("redeem", "referral", "invite"),
         )
 
-        deadline = time.monotonic() + 20
+        submit_time = time.monotonic()
+        retried_submit = False
+        deadline = submit_time + 20.0
         while time.monotonic() < deadline:
             time.sleep(1.5)
             nodes = self.nodes()
-            joined = muse_screen_text(muse_nodes_only(nodes) or nodes)
+            if self._dismiss_heads_up_if_present(nodes):
+                nodes = self.nodes()
+            joined = muse_screen_text(nodes)
             if is_redeem_success_screen(joined):
                 self._trace_action("redeem_referral_ok", code=code)
                 return True
@@ -3950,6 +4083,13 @@ class Android:
             if any(k in joined for k in ("invalid", "expired", "already", "limit", "error")):
                 self._trace_action("redeem_referral_rejected", code=code, screen=joined[:160])
                 raise RuntimeError(f"Muse từ chối mã mời {code}: {joined[:160]}")
+            if not retried_submit and (time.monotonic() - submit_time) >= 6.0:
+                if self.tap_safe_muse_button(
+                    {"redeem", "submit", "continue", "apply"},
+                    required_screen_terms=("redeem", "referral", "invite"),
+                ):
+                    self._trace_action("retry_redeem_submit_tap", code=code)
+                    retried_submit = True
         raise RuntimeError(f"Không xác nhận được kết quả nhập mã mời {code}.")
 
     # ---------- Meta Account -> Chrome Forgot Password -> Reset ----------
